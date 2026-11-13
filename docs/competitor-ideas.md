@@ -1,0 +1,198 @@
+# Candidate tasks — ideas from competitor research (Vanta)
+
+Research date: 2026-11-13. Source: the competitor-research run in
+`~/itdr-competitor-research` (`BRIEF.md`, `findings.md`, `fetch-log.txt`, `raw/`).
+That run read **public marketing pages only** (`curl -sL`, normal browser
+User-Agent, no logins, no forms, no APIs), 25 of its 45 allowed fetches.
+
+Only **Vanta** gave facts (15/15 fetches, HTTP 200). **Sprinto** and **Drata**
+returned HTTP **403** on every page, including their own `robots.txt` and terms
+pages, so they contributed no findings and no candidates here. Nothing below
+comes from a page we did not fetch.
+
+**Candidates, not commitments.** Joe picks. Nothing here is on the build plan,
+nothing here changes the agent: it stays **read-only**, it still runs on
+**synthetic data**, and no candidate asks for the real tenant. Where a candidate
+needs a Microsoft Graph field name or enum, that field must pass the
+`graph-field-check` skill before it is used.
+
+There are no facts in this file, only proposals. The quotes and URLs are the
+facts, and they live in `~/itdr-competitor-research/findings.md`.
+
+---
+
+## T1 — Evidence lines that name their source object and fetch time
+
+- **Inspired by:** Vanta audit evidence — "Only Vanta provides auditors access to
+  test source data so auditors can verify automated testing—no screenshots
+  required." Source: https://www.vanta.com/products/audit
+- **What:** today `mitre_attack_evidence` links a technique to evidence ids, but
+  a reviewer cannot tell which Graph object or fetch produced the line. Add the
+  source object id (sign-in id, audit id, device id) and the fetch timestamp to
+  each dossier evidence line, so any verdict can be re-checked without re-running.
+- **Why it fits:** a read-only agent can afford to cite everything; the value is
+  the citation, not the action.
+- **Files it would touch:** `itdr_agent/schemas.py`, `itdr_agent/tools.py`,
+  `itdr_agent/investigator.py`, `itdr_agent/adjudicator.py`, `tests/`.
+- **Size:** M.
+
+## T2 — Flag accounts with no matching personnel record
+
+- **Inspired by:** Vanta ownership tests — "Detect newly created accounts in your
+  systems and flag them when they're not connected to personnel in your
+  organization." Source: https://www.vanta.com/products/personnel-access
+- **What:** a risky sign-in on an account with no personnel/HR match (guest,
+  stale, service, contractor) is a stronger signal than one on a normal
+  employee. Add that as a documented dossier factor for the synthetic users.
+- **Why it fits:** pure lookup over data the agent already reads; it sharpens
+  prioritisation without any write.
+- **Files it would touch:** `itdr_agent/data_generator.py`,
+  `itdr_agent/sim_api.py`, `itdr_agent/schemas.py`, the Investigator prompt,
+  `tests/`.
+- **Size:** M. Needs `graph-field-check` for the user field used to express it
+  (`employeeType`, `accountEnabled`, guest `userType`).
+
+## T3 — Put MFA posture in the verdict, not just the sign-in
+
+- **Inspired by:** Vanta MFA tests — "Ensure MFA is enabled across your critical
+  systems with Vanta's automated tests." Source:
+  https://www.vanta.com/products/personnel-access
+- **What:** state, as a citable dossier line, whether MFA is registered/enforced
+  for the alerting user and how this sign-in authenticated (`mfaDetail` is
+  already in the fixtures). The Adjudicator then reasons about a password-only
+  success instead of re-deriving it.
+- **Why it fits:** the evidence already exists in the data; this is a read plus a
+  clearer verdict, and it gives the ATT&CK mapping a second leg.
+- **Files it would touch:** `itdr_agent/schemas.py`, `itdr_agent/investigator.py`,
+  the Adjudicator prompt, `tests/`.
+- **Size:** S–M. Confirm the `mfaDetail` / `authenticationRequirement` names with
+  `graph-field-check` (some are beta-only).
+
+## T4 — Offboarding timeline check
+
+- **Inspired by:** Vanta access removal — "Monitor that system access is removed
+  as a part of the offboarding process." Source:
+  https://www.vanta.com/products/personnel-access
+- **What:** if the alerting user was disabled, deleted or removed from a role
+  shortly before the risky sign-in, say so from the directory audits and treat it
+  as a compromise indicator (or the opposite, if the sign-in predates the
+  offboarding).
+- **Why it fits:** it is a time-ordered read of audits the agent already pulls,
+  and it uses the existing 168 h window.
+- **Files it would touch:** `itdr_agent/data_generator.py` (one offboarding
+  scenario), `itdr_agent/investigator.py`, `itdr_agent/schemas.py`,
+  `data/fixtures/`, `tests/`.
+- **Size:** M.
+
+## T5 — Scheduled re-check instead of a one-shot verdict
+
+- **Inspired by:** Vanta continuous monitoring — "Automated hourly tests provide
+  visibility into your security and compliance posture; real-time alerts."
+  Source: https://www.vanta.com/solutions/continuous-trust
+- **What:** re-run the same read-only investigation after a fixed interval and
+  escalate SUSPICIOUS → COMPROMISED if new risky sign-ins appeared, keeping both
+  verdicts and the delta in the audit log.
+- **Why it fits:** the agent already writes a trace per run; a second run is the
+  same code path with a schedule around it.
+- **Files it would touch:** `itdr_agent/orchestrator.py`,
+  `itdr_agent/gui_run.py`, `app.py`, `tests/`.
+- **Size:** L. Biggest candidate here; needs a decision on where the schedule
+  lives before any code.
+
+## T6 — Cross-map each finding to an internal identity control, next to ATT&CK
+
+- **Inspired by:** Vanta cross-mapping controls across frameworks so the work is
+  done once, and mapping custom controls to a library of automated tests.
+  Sources: https://www.vanta.com/products/automated-compliance,
+  https://www.vanta.com/vanta-platform
+- **What:** keep the ATT&CK mapping and add a small, code-owned identity-control
+  library (e.g. "privileged role add without ticket", "MFA not enforced"),
+  so the same evidence is reusable in reports and cannot be invented by the
+  model.
+- **Why it fits:** the repo's existing rule is that the model may only name
+  techniques backed by evidence; a code-owned control library extends that rule
+  rather than loosening it.
+- **Files it would touch:** new `itdr_agent/controls.py`, `itdr_agent/schemas.py`,
+  `itdr_agent/adjudicator.py`, `docs/`, `tests/`.
+- **Size:** M.
+
+## T7 — Keep the AI advisory, cited, and switch-off-able
+
+- **Inspired by:** Vanta AI's "Just review and submit!" questionnaire flow and
+  the MSA clause "Customer will have the ability to disable AI Features within
+  the Services at the admin level for all Authorized Users." Sources: https://www.vanta.com/products/ai,
+  https://www.vanta.com/legal/terms
+- **What:** tighten the pattern the project already has (containment needs a
+  human countersign) into two explicit guarantees: every AI-suggested step
+  carries its provenance, and an operator-level switch can turn the model off
+  and still get the dossier plus the guards.
+- **Why it fits:** it is the project's existing governance story, made explicit
+  and testable rather than assumed.
+- **Files it would touch:** `app.py`, `itdr_agent/human.py`,
+  `itdr_agent/schemas.py`, `README.md` (governance section), `tests/`.
+- **Size:** S.
+
+## T8 — A missing-source self-check before the verdict
+
+- **Inspired by:** Vanta AI's "second set of eyes" — "instantly verify your
+  evidence and documentation, and get clear, actionable feedback if anything's
+  missing." Source: https://www.vanta.com/products/ai
+- **What:** before the Adjudicator's verdict, list which expected sources never
+  returned data (no devices, no audits, no risk report) and say so in the
+  dossier. It already returns INSUFFICIENT_DATA on thin evidence; this makes the
+  reason explicit and per-source.
+- **Why it fits:** it strengthens the guard that is already in code
+  (`apply_thin_evidence_guard`) and keeps the agent from guessing.
+- **Files it would touch:** `itdr_agent/adjudicator.py`,
+  `itdr_agent/investigator.py`, `itdr_agent/schemas.py`, `tests/`.
+- **Size:** S–M.
+
+## T9 — A redacted, shareable investigation status
+
+- **Inspired by:** Vanta Trust Center showing passing controls in real time as
+  outward-facing evidence; access reviews with "dashboards to manage, measure,
+  and share results with auditors." Sources:
+  https://www.vanta.com/products/automated-compliance,
+  https://www.vanta.com/products/personnel-access
+- **What:** emit a read-only status artifact per incident (alert id, verdict,
+  evidence gathered, techniques, containment status) with UPNs and IPs redacted,
+  for a SOC lead or auditor who must not see raw sign-in logs.
+- **Why it fits:** the run trace and audit log already hold the data; this is a
+  projection, generated by code so it cannot leak the raw records.
+- **Files it would touch:** a renderer under `scripts/` or
+  `itdr_agent/summary.py`, `docs/`, `tests/`.
+- **Size:** M.
+
+## T10 — Use Entra group/role membership to prioritise
+
+- **Inspired by:** Vanta identity-scoping — "Identity provider-controlled
+  scoping" and "Identity provider group import." Source:
+  https://www.vanta.com/pricing
+- **What:** an alert involving a privileged or sensitive group is worth more
+  attention than the same alert on a standard user; read the user's group and
+  role membership and reflect it in the dossier and the queue ordering.
+- **Why it fits:** it is one more read of the directory the agent already has,
+  and it makes the alert queue more honest about impact.
+- **Files it would touch:** `itdr_agent/data_generator.py`,
+  `itdr_agent/sim_api.py`, `itdr_agent/schemas.py`, `app.py`, `tests/`.
+- **Size:** M. Needs `graph-field-check` for the membership fields.
+
+---
+
+## If Joe picks three
+
+My suggestion, cheapest useful first: **T3** (the data is already in the
+fixtures and it visibly improves every verdict), **T1** (makes the existing
+evidence auditable, which is the project's stated theme), **T8** (extends the
+guards the code already has, so it is low-risk). T5 is the most interesting and
+the most expensive; it should wait for a schedule decision.
+
+## Not found in the research (so not candidates)
+
+- Sprinto and Drata: no product facts at all — HTTP 403 (Cloudflare) on every
+  page, including `robots.txt`. No ToS quote available.
+- Vanta: no public prices (tiers named, "contact sales"); no dedicated
+  privileged-access-management product; no explicit human-approval gate for the
+  Vanta AI Agent's own actions beyond "review and submit"; Entra ID and Google
+  Workspace were only inferable from sitemap URLs, not read (fetch cap reached).
+- Details and quotes: `~/itdr-competitor-research/findings.md`.
