@@ -145,7 +145,9 @@ def build_analyst_question(
         "What context would help?",
     )
 
-ALLOWED_EMAIL_DOMAINS = {"contoso.com"}
+# `splunkresearch.com` is the public Splunk `attack_data` set (Apache-2.0,
+# Copyright Splunk Inc.; AGENTS.md rule 1); everything else non-synthetic stays refused.
+ALLOWED_EMAIL_DOMAINS = {"contoso.com", "splunkresearch.com"}
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@([A-Za-z0-9.\-]+)")
 
 

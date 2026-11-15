@@ -6,7 +6,7 @@ Build a two-agent system that takes a synthetic Entra ID risky sign-in alert, in
 - **Investigator** (tool-calling ReAct agent): gathers evidence from simulated Entra ID / Graph APIs.
 - **Adjudicator** (single-shot structured reasoning agent): classifies identity risk and drafts the incident report.
 
-All data is synthetic. No real tenant, no M365 developer sandbox.
+Data is synthetic, or public open-licensed datasets with the license credited (e.g. Splunk `attack_data`, Apache-2.0, loaded as a separate optional set). Never work data, never personal data, never a real tenant without Joe's explicit OK. The synthetic set stays the default and the only source of the evaluation numbers.
 
 ---
 

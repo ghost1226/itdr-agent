@@ -28,6 +28,7 @@ WRITING_FILES = [
     "itdr_agent/trace.py",
     "scripts/evaluate.py",
     "scripts/test_cases_table.py",
+    "scripts/import_splunk_azuread.py",
 ]
 WORKFLOW = PROJECT_ROOT / ".github" / "workflows" / "tests.yml"
 
@@ -73,7 +74,7 @@ def test_every_text_write_passes_newline_lf():
                 f"{rel}:{call.lineno} text write without newline='\\n' "
                 "(Windows would write \\r\\n)"
             )
-    assert found == 8, f"expected the 8 known text writes, found {found}"
+    assert found == 9, f"expected the 9 known text writes, found {found}"
 
 
 def test_fixtures_regenerate_with_lf_only(tmp_path):

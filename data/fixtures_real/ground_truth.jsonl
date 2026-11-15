@@ -1,0 +1,3 @@
+{"alert_id": "REAL_001", "scenario": "real_public_thin_data", "expected_verdict": "INSUFFICIENT_DATA", "expected_mitre": [], "is_benign": false}
+{"alert_id": "REAL_002", "scenario": "real_public_thin_data", "expected_verdict": "INSUFFICIENT_DATA", "expected_mitre": [], "is_benign": false}
+{"alert_id": "REAL_003", "scenario": "real_public_thin_data", "expected_verdict": "INSUFFICIENT_DATA", "expected_mitre": [], "is_benign": false}

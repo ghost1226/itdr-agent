@@ -1,0 +1,13 @@
+ITDR_FIXTURES_DIR = data/fixtures_real
+alerts = ['REAL_001', 'REAL_002', 'REAL_003'] | sign_ins = 31 | detections = 3
+
+=== orchestrator path (README: Investigator -> Adjudicator -> review) ===
+{"alert_id": "REAL_001", "code_prefetch_calls": 3, "confidence": 0.0, "llm_called": false, "model_calls_seen": 0, "model_tool_calls": 0, "questions_asked": 0, "refused": null, "short_circuited": true, "verdict": "INSUFFICIENT_DATA"}
+{"alert_id": "REAL_002", "code_prefetch_calls": 3, "confidence": 0.0, "llm_called": false, "model_calls_seen": 0, "model_tool_calls": 0, "questions_asked": 0, "refused": null, "short_circuited": true, "verdict": "INSUFFICIENT_DATA"}
+{"alert_id": "REAL_003", "code_prefetch_calls": 3, "confidence": 0.0, "llm_called": false, "model_calls_seen": 0, "model_tool_calls": 0, "questions_asked": 0, "refused": null, "short_circuited": true, "verdict": "INSUFFICIENT_DATA"}
+
+=== GUI offline mode, non-interactive (GuiRun on REAL_001) ===
+{"alert_id": "REAL_001", "confidence": 0.0, "error": null, "model_calls_seen": 0, "status": "done", "tool_calls_recorded": 3, "verdict": "INSUFFICIENT_DATA"}
+
+=== full suite (after) ===
+703 passed in 30.52s

@@ -6,7 +6,7 @@ These rules stand for the life of the project. Read this and PROGRESS.md at the 
 
 ## Standing Rules
 
-1. **Synthetic data only.** Never ask for real logs, alerts, users, or anything from work.
+1. **Synthetic data, or public open-licensed datasets with the license credited** (e.g. Splunk `attack_data`, Apache-2.0). Never work data, never personal data, never a real tenant without Joe's explicit OK. Never ask for real logs, alerts or users from work.
 2. **Virtual environment inside the project folder.** Nothing installed globally.
 3. **API keys only in `.env`.** `.env` is gitignored. Never hardcode a key.
 4. **Red-green TDD.** Write the failing test first, then make it pass.

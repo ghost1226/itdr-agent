@@ -30,6 +30,7 @@ try:
     from itdr_agent.orchestrator import (  # noqa: E402
         AnonymizationError,
         Orchestrator,
+        assert_synthetic,
     )
     from itdr_agent.schemas import InvestigatorOutput, Verdict  # noqa: E402
 except ModuleNotFoundError:  # red phase: modules not written yet
@@ -335,6 +336,51 @@ def test_anonymization_blocks_non_synthetic_domain(tmp_path):
                 "userDisplayName": "Real Person",
             }
         )
+
+
+def test_anonymization_allows_public_splunk_domain():
+    # The public Splunk attack_data set uses this domain (Apache-2.0,
+    # AGENTS.md rule 1), so the gate must let it through.
+    assert_synthetic(
+        {"id": "REAL_001", "userPrincipalName": "ava.brown@splunkresearch.com"}
+    )
+
+
+def test_anonymization_allows_contoso():
+    assert_synthetic({"id": "ALERT_001", "userPrincipalName": ALICE})
+
+
+@pytest.mark.parametrize(
+    "domain",
+    [
+        "gmail.com",
+        "splunkresearch.com.evil.io",
+        "notsplunkresearch.com",
+    ],
+)
+def test_anonymization_still_blocks_other_domains(domain):
+    with pytest.raises(AnonymizationError):
+        assert_synthetic({"id": "ALERT_X", "userPrincipalName": f"x@{domain}"})
+
+
+def test_orchestrator_run_accepts_the_public_splunk_domain(tmp_path):
+    # A critical-gap dossier short-circuits before any LLM call, so this proves
+    # the public set reaches the orchestrator end to end.
+    dossier = _dossier(
+        alert_id="REAL_001",
+        user_principal_name="ava.brown@splunkresearch.com",
+        sign_in_history=[],
+        mitre_attack_mapping=[],
+        mitre_attack_evidence={},
+        risk_indicators=[],
+    )
+    orch, llm, _audit_path = _orchestrator(tmp_path, dossier, [])
+    result = orch.run(
+        {"id": "REAL_001", "userPrincipalName": "ava.brown@splunkresearch.com"}
+    )
+    assert result.report.verdict is Verdict.INSUFFICIENT_DATA
+    assert result.llm_called is False
+    assert llm.calls == 0
 
 
 # --- Total timeout (PLAN Checkpoint 6: TIMEOUT_SECONDS, default 120) --------
