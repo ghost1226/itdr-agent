@@ -1,14 +1,19 @@
-# Candidate tasks — ideas from competitor research (Vanta)
+# Candidate tasks — ideas from competitor research (Vanta and Torq)
 
-Research date: 2026-11-13. Source: the competitor-research run in
-`~/itdr-competitor-research` (`BRIEF.md`, `findings.md`, `fetch-log.txt`, `raw/`).
-That run read **public marketing pages only** (`curl -sL`, normal browser
-User-Agent, no logins, no forms, no APIs), 25 of its 45 allowed fetches.
+This list now has two sources:
 
-Only **Vanta** gave facts (15/15 fetches, HTTP 200). **Sprinto** and **Drata**
-returned HTTP **403** on every page, including their own `robots.txt` and terms
-pages, so they contributed no findings and no candidates here. Nothing below
-comes from a page we did not fetch.
+- **Vanta (2026-11-13).** Research date: 2026-11-13. Source: the
+  competitor-research run in `~/itdr-competitor-research` (`BRIEF.md`,
+  `findings.md`, `fetch-log.txt`, `raw/`). That run read **public marketing
+  pages only** (`curl -sL`, normal browser User-Agent, no logins, no forms, no
+  APIs), 25 of its 45 allowed fetches. Only **Vanta** gave facts (15/15 fetches,
+  HTTP 200); **Sprinto** and **Drata** returned HTTP **403** on every page,
+  including their own `robots.txt` and terms pages, so they contributed no
+  findings and no candidates. Nothing below comes from a page we did not fetch.
+- **Torq (2026-11-25).** Jessica read the **Torq AI SOC Platform** section of
+  the Torq home page (https://torq.io/) in Chrome on 2026-11-25; the section
+  has seven tabs. The six Q candidates in the "Torq candidates (2026-11-25)"
+  section below come from that page, paraphrased, with no quote invented.
 
 **Candidates, not commitments.** Joe picks. Nothing here is on the build plan,
 nothing here changes the agent: it stays **read-only**, it still runs on
@@ -16,8 +21,8 @@ nothing here changes the agent: it stays **read-only**, it still runs on
 needs a Microsoft Graph field name or enum, that field must pass the
 `graph-field-check` skill before it is used.
 
-There are no facts in this file, only proposals. The quotes and URLs are the
-facts, and they live in `~/itdr-competitor-research/findings.md`.
+There are no facts in this file, only proposals. The Vanta quotes and URLs are
+the facts, and they live in `~/itdr-competitor-research/findings.md`.
 
 ---
 
@@ -196,3 +201,104 @@ the most expensive; it should wait for a schedule decision.
   Vanta AI Agent's own actions beyond "review and submit"; Entra ID and Google
   Workspace were only inferable from sitemap URLs, not read (fetch cap reached).
 - Details and quotes: `~/itdr-competitor-research/findings.md`.
+
+---
+
+## Torq candidates (2026-11-25)
+
+Jessica read the **Torq AI SOC Platform** section of the Torq home page
+(https://torq.io/) in Chrome on 2026-11-25. The section lists seven tabs:
+Triage, Manage, Investigate, Respond, Threat Hunt, Report, Context. Six
+candidates follow, in Joe's ranking (Q1-Q6). The facts below are paraphrased
+from that page; no quote is invented. **Candidates, not commitments** — the
+agent stays **read-only** and on **synthetic data**. Where a candidate needs a
+Microsoft Graph field, that field must pass the `graph-field-check` skill before
+use.
+
+## Q1 — Case memory: store the reason an analyst overrode a verdict
+
+- **Inspired by:** Torq AI SOC Platform — Triage and Context tabs. Source:
+  https://torq.io/
+- **What:** when an analyst overrides a verdict or rejects a containment step,
+  store the reason; on a new alert with the same user, IP or MITRE technique,
+  show the past decision and reason to the analyst and the Adjudicator. Builds
+  on the existing review step in `itdr_agent/human.py`.
+- **Why it fits a read-only agent:** it records and re-surfaces past human
+  decisions; it never acts on the tenant.
+- **Files it would touch:** `itdr_agent/human.py`, `itdr_agent/orchestrator.py`,
+  `itdr_agent/schemas.py`, `itdr_agent/adjudicator.py`, `tests/`.
+- **Data it needs:** ITDR's own records (no Graph needed).
+- **Size:** M.
+
+## Q2 — Hunt advisor + hunt run
+
+- **Inspired by:** Torq AI SOC Platform — Threat Hunt tab. Source:
+  https://torq.io/
+- **What:** the analyst asks what to focus on hunting; the agent ranks 3 hunt
+  hypotheses from evidence it can see (techniques seen in recent alerts and
+  cases, techniques ITDR has no detection for yet, repeat users and IPs), each
+  with why and which data it would check; the analyst picks one and a hunt run
+  searches all users' sign-ins and directory audits for that pattern. Every
+  hypothesis must cite its evidence, the same rule as verdicts. Joe's own idea,
+  merged with Torq's Threat Hunt tab.
+- **Why it fits a read-only agent:** it ranks and searches over reads; the
+  analyst picks the hunt and nothing is changed.
+- **Files it would touch:** `itdr_agent/orchestrator.py`, `itdr_agent/sim_api.py`,
+  `itdr_agent/schemas.py`, a new hunt module under `itdr_agent/`, `tests/`.
+- **Data it needs:** the hunt run needs tenant-wide sign-ins
+  (`GET /auditLogs/signIns`, `AuditLog.Read.All`, Entra ID P1 or P2) and
+  directory audits (`GET /auditLogs/directoryAudits`, `AuditLog.Read.All`, no
+  license stated); retention is 7 days on Free, 30 on P1/P2. Note: live tenant on hold (PROGRESS / Joe's Graph plan); synthetic fixtures until then.
+- **Size:** L.
+
+## Q3 — Group duplicate alerts
+
+- **Inspired by:** Torq AI SOC Platform — Triage tab. Source: https://torq.io/
+- **What:** batch mode groups alerts on the same user within a window into one
+  case instead of separate investigations.
+- **Why it fits a read-only agent:** grouping is a read over alerts the agent
+  already has; no tenant write.
+- **Files it would touch:** `itdr_agent/orchestrator.py`, `itdr_agent/gui_run.py`,
+  `app.py`, `tests/`.
+- **Data it needs:** ITDR's own records (no Graph needed).
+- **Size:** M.
+
+## Q4 — Case board
+
+- **Inspired by:** Torq AI SOC Platform — Manage tab. Source: https://torq.io/
+- **What:** case status (open, assigned, closed), owner and notes; best built
+  after Q1 because the memory lives in the cases.
+- **Why it fits a read-only agent:** it is a view over case records; the agent
+  writes no tenant data.
+- **Files it would touch:** `app.py`, `itdr_agent/human.py`,
+  `itdr_agent/orchestrator.py`, `tests/`.
+- **Data it needs:** ITDR's own records (no Graph needed).
+- **Size:** M.
+
+## Q5 — Approved containment exported as commands
+
+- **Inspired by:** Torq AI SOC Platform — Respond tab. Source: https://torq.io/
+  Torq's autonomous remediation is deliberately **not** adopted.
+- **What:** after the analyst approves a step, write the exact command and its
+  rollback for a person to run; the agent still executes nothing (PROJECT_BRIEF
+  C2). Risk note: every command must be checked against Microsoft Learn before
+  use; it cannot be proven on synthetic data.
+- **Why it fits a read-only agent:** it produces text for a human to run; the
+  agent still executes nothing.
+- **Files it would touch:** `itdr_agent/human.py`, `itdr_agent/summary.py`,
+  `app.py`, `docs/`, `tests/`.
+- **Data it needs:** no Graph read (the command is written from the approved
+  step, not from tenant data).
+- **Size:** M.
+
+## Q6 — Stakeholder summary
+
+- **Inspired by:** Torq AI SOC Platform — Report tab. Source: https://torq.io/
+- **What:** a short what-happened / what-we-did summary for a manager; overlaps
+  T9, may be one build with it.
+- **Why it fits a read-only agent:** it is a projection of records the agent
+  already wrote, generated by code.
+- **Files it would touch:** `itdr_agent/summary.py`, `scripts/`, `docs/`,
+  `tests/`.
+- **Data it needs:** ITDR's own records (no Graph needed).
+- **Size:** S.
