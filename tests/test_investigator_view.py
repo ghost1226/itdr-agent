@@ -118,3 +118,18 @@ def test_summary_text_is_still_wrapped_and_escaped():
 def test_wrapped_json_is_compact():
     block = wrap_tool_output("x", {"a": 1, "b": [1, 2]})
     assert '{"a":1,"b":[1,2]}' in block
+
+
+def test_summary_does_not_count_a_missing_status_as_success():
+    from itdr_agent.investigator import summarize_tool_result
+
+    records = [
+        {"id": "s1", "createdDateTime": "2025-01-15T09:00:00Z",
+         "status": {"errorCode": 0}},
+        {"id": "s2", "createdDateTime": "2025-01-15T09:01:00Z",
+         "status": {"errorCode": 50126}},
+        {"id": "s3", "createdDateTime": "2025-01-15T09:02:00Z"},
+    ]
+    summary = summarize_tool_result("get_sign_in_history", records)
+    assert summary["failed_sign_ins"] == 1
+    assert summary["unknown_sign_ins"] == 1

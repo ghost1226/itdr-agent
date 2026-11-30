@@ -131,10 +131,9 @@ def test_alerts_match_the_fixture_shape(real_dir: Path) -> None:
             "riskLevelAggregated",
             "riskState",
             "riskEventTypes_v2",
-            "status",
         }
         assert alert["appDisplayName"] == "unknown"
-        assert alert["status"] == {"errorCode": 0, "failureReason": ""}
+        assert "status" not in alert
         assert alert["riskLevelAggregated"] == "high"
         assert alert["riskState"] == "atRisk"
         assert alert["riskEventTypes_v2"] == ["maliciousIPAddress"]
@@ -244,3 +243,48 @@ def test_generated_real_fixtures_are_a_fresh_render(tmp_path: Path) -> None:
     importer.import_all(output_dir=tmp_path / "out")
     for name in FIXTURE_FILES:
         assert (REAL_DIR / name).read_bytes() == (tmp_path / "out" / name).read_bytes(), name
+
+
+# --- the source carries no sign-in result ----------------------------------
+
+
+def test_real_alerts_carry_no_invented_status(real_dir: Path) -> None:
+    """A risk detection has no sign-in result, so the alert must not invent one."""
+    for alert in _jsonl(real_dir / "alerts.jsonl"):
+        assert "status" not in alert, alert["id"]
+
+
+def test_real_alert_card_never_claims_success(real_dir: Path) -> None:
+    """Card, summary and incident note must not say a sign-in succeeded."""
+    from types import SimpleNamespace
+
+    from itdr_agent import summary
+    from itdr_agent.schemas import AdjudicatorOutput
+
+    report = AdjudicatorOutput(
+        verdict="INSUFFICIENT_DATA",
+        confidence=0.4,
+        narrative="Thin evidence.",
+        containment_steps=[],
+        recommended_actions=[],
+        mitre_techniques_observed=[],
+        audit_notes="",
+    )
+    dossier = SimpleNamespace(
+        mitre_attack_evidence={},
+        sign_in_history=[],
+        directory_audits=[],
+        user_profile={},
+    )
+    result = SimpleNamespace(report=report, dossier=dossier)
+    for alert in _jsonl(real_dir / "alerts.jsonl"):
+        texts = [
+            summary.short_summary(alert),
+            summary.alert_line(alert),
+            summary.what_happened(alert, report, dossier),
+            "\n".join(summary.ticket_lines(alert, report, dossier)),
+            summary.incident_note(alert, result),
+        ]
+        for text in texts:
+            assert "successful" not in text.lower(), f"{alert['id']}: {text}"
+        assert "Not in the data (risk detection only)" in summary.short_summary(alert)

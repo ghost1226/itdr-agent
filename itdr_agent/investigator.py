@@ -125,7 +125,11 @@ def summarize_tool_result(name: str, result: Any) -> Any:
         ),
         "ip_addresses": _unique(r.get("ipAddress") for r in result),
         "apps": _unique(r.get("appDisplayName") for r in result),
-        "failed_sign_ins": sum(1 for s in statuses if s.get("errorCode", 0) != 0),
+        "failed_sign_ins": sum(
+            1 for s in statuses if s.get("errorCode") not in (None, 0)
+        ),
+        # A record with no status is unknown, never a success.
+        "unknown_sign_ins": sum(1 for s in statuses if s.get("errorCode") is None),
         "failure_reasons": _unique(s.get("failureReason") for s in statuses),
         "risk_events": _unique(
             e for r in result for e in (r.get("riskEventTypes_v2") or [])
@@ -424,8 +428,8 @@ def derive_indicators(
             indicators.add(risk_type)
             if risk_type in MITRE_BY_RISK_EVENT:
                 record(MITRE_BY_RISK_EVENT[risk_type], event["id"])
-        status = event.get("status", {})
-        if status.get("errorCode", 0) != 0 and "MFA" in status.get(
+        status = event.get("status") or {}
+        if status.get("errorCode") not in (None, 0) and "MFA" in status.get(
             "failureReason", ""
         ):
             indicators.add("mfaFatigue")
@@ -434,8 +438,8 @@ def derive_indicators(
     mfa_denials = sorted(
         (when, event["id"])
         for when, event in in_window_signins
-        if event.get("status", {}).get("errorCode", 0) != 0
-        and "MFA" in event.get("status", {}).get("failureReason", "")
+        if (event.get("status") or {}).get("errorCode") not in (None, 0)
+        and "MFA" in (event.get("status") or {}).get("failureReason", "")
     )
     for window_start, _ in mfa_denials:
         window_end = window_start + MFA_FATIGUE_WINDOW

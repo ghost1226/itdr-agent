@@ -333,3 +333,36 @@ def test_describe_tool_result_never_includes_an_ip():
 
     text = d("get_sign_in_history", [{"status": {"errorCode": 0}, "ipAddress": "203.0.113.10"}])
     assert "203.0.113.10" not in text
+
+
+# --- real-data status: a missing result is not a success -------------------
+
+
+def test_stage_without_status_is_not_in_the_data():
+    no_status = _alert()
+    del no_status["status"]
+    assert stage(no_status) == "Not in the data (risk detection only)"
+    assert stage(_alert(status=None)) == "Not in the data (risk detection only)"
+    assert (
+        stage(_alert(status={"errorCode": None}))
+        == "Not in the data (risk detection only)"
+    )
+
+
+def test_outcome_without_status_is_not_success():
+    from itdr_agent.summary import _outcome, _short_what, _sign_in_counts
+
+    assert _outcome({"id": "s1"}) == "No result in the data"
+    assert _outcome({"id": "s1", "status": None}) == "No result in the data"
+    assert _short_what({"id": "x"}) == "Sign-in result not in the data"
+
+    dossier = SimpleNamespace(
+        sign_in_history=[
+            {"status": {"errorCode": 0}},
+            {"status": {"errorCode": 50126, "failureReason": "bad password"}},
+            {"status": {"errorCode": 500121, "failureReason": "MFA denied"}},
+            {"id": "no-status"},
+        ]
+    )
+    total, succeeded, denied, other, unknown = _sign_in_counts(dossier)
+    assert (total, succeeded, denied, other, unknown) == (4, 1, 1, 1, 1)

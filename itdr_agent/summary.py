@@ -24,6 +24,10 @@ RISK_EVENT_WORDS: dict[str, str] = {
 
 NO_RISK_DETECTION = "Sign-in flagged with no risk detection"
 
+# A risk detection has no sign-in result. Missing or unknown status is not a
+# success; this text says so instead of guessing.
+NOT_IN_THE_DATA = "Not in the data (risk detection only)"
+
 SEVERITY_BARS: dict[str, str] = {
     "high": "■■■ High",
     "medium": "■■□ Medium",
@@ -71,9 +75,15 @@ def what(alert: dict[str, Any]) -> str:
 
 
 def stage(alert: dict[str, Any]) -> str:
-    """The authentication result. Never claims compromise."""
-    status = alert.get("status") or {}
-    code = status.get("errorCode", 0)
+    """The authentication result. Never claims compromise.
+
+    A missing or unknown status is not a success: only an ``errorCode`` of 0
+    in the data itself may say "Successful".
+    """
+    status = alert.get("status")
+    code = status.get("errorCode") if isinstance(status, dict) else None
+    if code is None:
+        return NOT_IN_THE_DATA
     if code == 0:
         return "Successful (session created)"
     if code == 500121:
@@ -110,19 +120,25 @@ def found(alert: dict[str, Any], dossier: Any) -> str:
     return " + ".join(words) if words else what(alert)
 
 
-def _sign_in_counts(dossier: Any) -> tuple[int, int, int, int]:
-    """Total, succeeded, failed with MFA denied, failed for other reasons."""
-    total = succeeded = denied = other = 0
+def _sign_in_counts(dossier: Any) -> tuple[int, int, int, int, int]:
+    """Total, succeeded, MFA-denied, failed otherwise, and no result recorded.
+
+    A sign-in with no ``status`` is unknown, never a success.
+    """
+    total = succeeded = denied = other = unknown = 0
     for event in getattr(dossier, "sign_in_history", None) or []:
         total += 1
         status = event.get("status") or {}
-        if status.get("errorCode", 0) == 0:
+        code = status.get("errorCode")
+        if code is None:
+            unknown += 1
+        elif code == 0:
             succeeded += 1
         elif "MFA" in (status.get("failureReason") or ""):
             denied += 1
         else:
             other += 1
-    return total, succeeded, denied, other
+    return total, succeeded, denied, other, unknown
 
 
 def _plural(n: int, word: str) -> str:
@@ -130,7 +146,7 @@ def _plural(n: int, word: str) -> str:
 
 
 def _log_facts(dossier: Any) -> str:
-    total, succeeded, denied, other = _sign_in_counts(dossier)
+    total, succeeded, denied, other, unknown = _sign_in_counts(dossier)
     parts = []
     if succeeded:
         parts.append(f"{succeeded} succeeded")
@@ -138,6 +154,8 @@ def _log_facts(dossier: Any) -> str:
         parts.append(f"{denied} failed with MFA denied")
     if other:
         parts.append(f"{other} failed for other reasons")
+    if unknown:
+        parts.append(f"{unknown} with no result recorded")
     text = f"{_plural(total, 'sign-in')} in the window"
     return f"{text}: {', '.join(parts)}" if parts and total else text
 
@@ -170,12 +188,14 @@ def what_happened(alert: dict[str, Any], report: Any, dossier: Any) -> str:
 def ticket_lines(alert: dict[str, Any], report: Any, dossier: Any) -> list[str]:
     """Joe's incident-note format for the verdict box, before any review."""
     finding = found(alert, dossier)
-    total, _succeeded, denied, other = _sign_in_counts(dossier)
+    total, _succeeded, denied, other, unknown = _sign_in_counts(dossier)
     failures = []
     if denied:
         failures.append(f"{denied} failed with MFA denied")
     if other:
         failures.append(f"{other} failed for other reasons")
+    if unknown:
+        failures.append(f"{unknown} with no result recorded")
     logs = f"{_plural(total, 'sign-in')} in the window"
     if failures:
         logs += ", " + ", ".join(failures)
@@ -296,11 +316,13 @@ def report_summary_lines(report: Any, dossier: Any) -> list[str]:
 def _short_what(alert: dict[str, Any]) -> str:
     if alert.get("riskEventTypes_v2"):
         return what(alert)
-    code = (alert.get("status") or {}).get("errorCode", 0)
+    code = (alert.get("status") or {}).get("errorCode")
     if code == 500121:
         return "MFA denied"
     if code:
         return "Sign-in failed"
+    if code is None:
+        return "Sign-in result not in the data"
     return "Sign-in flagged"
 
 
@@ -377,7 +399,9 @@ def _device_label(event: dict[str, Any]) -> str:
 
 def _outcome(event: dict[str, Any]) -> str:
     status = event.get("status") or {}
-    code = status.get("errorCode", 0)
+    code = status.get("errorCode")
+    if code is None:
+        return "No result in the data"
     if code == 0:
         return "Success"
     if "MFA" in (status.get("failureReason") or ""):
@@ -488,7 +512,7 @@ def describe_tool_result(name: str, result: Any) -> str:
             return "no sign-ins"
         denied = sum(
             1 for e in events
-            if (e.get("status") or {}).get("errorCode", 0)
+            if (e.get("status") or {}).get("errorCode")
             and "MFA" in ((e.get("status") or {}).get("failureReason") or "")
         )
         text = _plural(len(events), "sign-in")

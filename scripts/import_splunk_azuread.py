@@ -113,7 +113,12 @@ def _properties(path: Path, *, lowercase_upn: bool) -> list[dict[str, Any]]:
 
 
 def _alert_from_detection(detection: dict[str, Any], number: int) -> dict[str, Any]:
-    """Shape one risk detection into the fixture alert record."""
+    """Shape one risk detection into the fixture alert record.
+
+    A risk detection carries no sign-in result, so status is not in the alert:
+    absence is the honest marker. Inventing ``errorCode: 0`` would claim a
+    successful sign-in the source never recorded.
+    """
     location = detection.get("location") or {}
     coordinates = location.get("geoCoordinates") or {}
     return {
@@ -134,7 +139,6 @@ def _alert_from_detection(detection: dict[str, Any], number: int) -> dict[str, A
         "riskLevelAggregated": detection["riskLevel"],
         "riskState": detection["riskState"],
         "riskEventTypes_v2": [detection["riskEventType"]],
-        "status": {"errorCode": 0, "failureReason": ""},
     }
 
 
