@@ -10,9 +10,11 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from . import data_generator
 
@@ -37,6 +39,34 @@ def _parse(ts: str) -> datetime:
     text = _ONE_DIGIT_HOUR.sub(r"T0\1:", text)
     text = _EXTRA_FRACTION_DIGITS.sub(r"\1", text)
     return datetime.fromisoformat(text)
+
+
+# A run's look-back window is anchored at the alert being investigated, not at
+# the store's newest event. The anchor is thread-local: a GUI batch can park one
+# run on a human question while another runs on its own thread, and each must
+# keep its own window. The orchestrator sets it for the length of one run.
+_WINDOW = threading.local()
+
+
+def window_anchor() -> datetime | None:
+    """The alert time this thread's look-back window is anchored at."""
+    return getattr(_WINDOW, "anchor", None)
+
+
+def set_window_anchor(anchor: str | datetime | None) -> None:
+    """Anchor this thread's look-back window; ``None`` restores the store clock."""
+    _WINDOW.anchor = _parse(anchor) if isinstance(anchor, str) else anchor
+
+
+@contextmanager
+def window_anchored_at(anchor: str | datetime | None) -> Iterator[None]:
+    """Anchor the window for the duration of the block, then restore it."""
+    previous = window_anchor()
+    set_window_anchor(anchor)
+    try:
+        yield
+    finally:
+        set_window_anchor(previous)
 
 
 def _load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -92,16 +122,27 @@ class FixtureStore:
     def get_user(self, upn: str) -> dict[str, Any] | None:
         return self._users_by_upn.get(upn)
 
+    def _window_start(self, hours: int) -> datetime:
+        """The lower edge of the look-back window.
+
+        Measured from the alert under investigation when a run has anchored
+        the window (``window_anchored_at``), else from the store's newest event.
+        The upper edge stays the store's clock: evidence that arrived after the
+        alert is still evidence about the same user.
+        """
+        anchor = window_anchor() or self.now
+        return anchor - timedelta(hours=hours)
+
     def sign_in_history(self, upn: str, hours: int) -> list[dict[str, Any]]:
         events = self._sign_ins_by_upn.get(upn, [])
-        cutoff = self.now - timedelta(hours=hours)
+        cutoff = self._window_start(hours)
         return [e for e in events if _parse(e["createdDateTime"]) >= cutoff]
 
     def get_device(self, device_id: str) -> dict[str, Any] | None:
         return self._devices.get(device_id)
 
     def get_directory_audits(self, upn: str, hours: int) -> list[dict[str, Any]]:
-        cutoff = self.now - timedelta(hours=hours)
+        cutoff = self._window_start(hours)
         return [
             a
             for a in self.directory_audits

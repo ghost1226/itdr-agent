@@ -108,3 +108,24 @@ def test_run_page_draws_the_tree_and_the_scrubber(audit):
     assert "MFA denied" in text and "T1621" in text
     assert at.select_slider(key="replay")  # the time scrubber
     assert "203.0.113" not in text and "192.0.2" not in text
+
+
+# --- the BURST place must not hide a second city ----------------------------
+
+
+def test_impossible_travel_burst_place_names_both_cities():
+    tree, _alert, _dossier = _tree("ALERT_001")
+    place = tree["burst"]["place"]
+    assert "New York" in place and "Moscow" in place
+    assert place.index("New York") < place.index("Moscow")
+
+
+def test_one_place_burst_is_unchanged():
+    tree, _alert, _dossier = _tree("ALERT_002")
+    assert tree["burst"]["place"] == "Seattle, US"
+
+
+def test_burst_rows_carry_their_place():
+    tree, _alert, _dossier = _tree("ALERT_001")
+    places = [row["place"] for row in tree["rows"]]
+    assert "New York, US" in places and "Moscow, RU" in places

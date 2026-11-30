@@ -1,0 +1,78 @@
+ITDR — window anchor + burst place (pi brief 2026-11-30, second brief)
+No commits, no network. Baseline 723 tests (HEAD 71c9d2b).
+
+=== Task A: the mechanism ===
+`itdr_agent/fixture_store.py` gets a thread-local window anchor. The orchestrator
+sets it from the alert's `createdDateTime` for the length of one run and restores
+the previous value in the run's `finally`:
+
+    previous_anchor = window_anchor()
+    set_window_anchor(alert.get("createdDateTime"))
+    try: ...run...
+    finally: set_window_anchor(previous_anchor)
+
+Why this mechanism: the anchor must travel with the run, not the store. The GUI
+batch parks runs on the analyst's decision (the worker thread leaves "running"),
+so a plain store attribute would be shared by two live alerts and one run's window
+could leak into another's. Thread-local keeps each run's window to its own thread.
+The Graph tool signatures the model sees (`get_sign_in_history(upn, hours)`) are
+unchanged; only the cutoff moves.
+
+Upper edge: INCLUDED. The window is [anchor - hours, store.now] — the lower edge
+moves to the alert, the upper edge stays at the store's newest event. Cutting at
+the alert would change the synthetic dossiers (ALERT_001's 09:25 Moscow sign-in
+arrives after the 09:00 alert and is the impossible-travel evidence; ALERT_002's
+burst would drop from 5 to 4), and the brief's hard rule forbids that. With the
+upper edge kept, the 10-alert table is identical.
+
+=== 10-alert synthetic table: BEFORE (captured before the change) ===
+{"alert": "ALERT_001", "confidence": 0.9, "dossier_audits": 0, "dossier_sign_ins": 6, "llm_called": true, "mitre": ["T1078.004"], "short_circuited": false, "verdict": "COMPROMISED"}
+{"alert": "ALERT_002", "confidence": 0.9, "dossier_audits": 0, "dossier_sign_ins": 9, "llm_called": true, "mitre": ["T1621"], "short_circuited": false, "verdict": "COMPROMISED"}
+{"alert": "ALERT_003", "confidence": 0.9, "dossier_audits": 0, "dossier_sign_ins": 5, "llm_called": true, "mitre": ["T1090.003"], "short_circuited": false, "verdict": "COMPROMISED"}
+{"alert": "ALERT_004", "confidence": 0.9, "dossier_audits": 1, "dossier_sign_ins": 5, "llm_called": true, "mitre": ["T1528"], "short_circuited": false, "verdict": "COMPROMISED"}
+{"alert": "ALERT_005", "confidence": 0.9, "dossier_audits": 1, "dossier_sign_ins": 5, "llm_called": true, "mitre": ["T1098.003"], "short_circuited": false, "verdict": "COMPROMISED"}
+{"alert": "ALERT_006", "confidence": 0.88, "dossier_audits": 0, "dossier_sign_ins": 6, "llm_called": true, "mitre": [], "short_circuited": false, "verdict": "FALSE_POSITIVE"}
+{"alert": "ALERT_007", "confidence": 0.88, "dossier_audits": 1, "dossier_sign_ins": 5, "llm_called": true, "mitre": ["T1098.003"], "short_circuited": false, "verdict": "FALSE_POSITIVE"}
+{"alert": "ALERT_008", "confidence": 0.88, "dossier_audits": 0, "dossier_sign_ins": 6, "llm_called": true, "mitre": [], "short_circuited": false, "verdict": "FALSE_POSITIVE"}
+{"alert": "ALERT_009", "confidence": 0.4, "dossier_audits": 0, "dossier_sign_ins": 2, "llm_called": true, "mitre": [], "short_circuited": false, "verdict": "INSUFFICIENT_DATA"}
+{"alert": "ALERT_010", "confidence": 0.0, "dossier_audits": 0, "dossier_sign_ins": 0, "llm_called": false, "mitre": [], "short_circuited": true, "verdict": "INSUFFICIENT_DATA"}
+
+=== 10-alert synthetic table: AFTER ===
+Identical to the BEFORE table above. `diff before.txt after.txt` printed nothing.
+
+=== REAL_001-004: before / after ===
+BEFORE (store clock, no anchor):
+  REAL_001  INSUFFICIENT_DATA  conf 0.0  sign_ins 0  audits 0  short_circuited true   llm_called false  stage "Not in the data (risk detection only)"
+  REAL_002  INSUFFICIENT_DATA  conf 0.0  sign_ins 0  audits 0  short_circuited true   llm_called false  stage "Not in the data (risk detection only)"
+  REAL_003  INSUFFICIENT_DATA  conf 0.0  sign_ins 0  audits 0  short_circuited true   llm_called false  stage "Not in the data (risk detection only)"
+  REAL_004  INSUFFICIENT_DATA  conf 0.0  sign_ins 0  audits 0  short_circuited true   llm_called false  stage "Successful (session created)"
+
+AFTER (alert-anchored):
+  REAL_001  INSUFFICIENT_DATA  conf 0.0  sign_ins 0  audits 0  short_circuited true   llm_called false  stage "Not in the data (risk detection only)"
+  REAL_002  INSUFFICIENT_DATA  conf 0.0  sign_ins 0  audits 0  short_circuited true   llm_called false  stage "Not in the data (risk detection only)"
+  REAL_003  INSUFFICIENT_DATA  conf 0.0  sign_ins 0  audits 0  short_circuited true   llm_called false  stage "Not in the data (risk detection only)"
+  REAL_004  SUSPICIOUS          conf 0.75 sign_ins 11 audits 0  short_circuited false  llm_called true   stage "Successful (session created)"
+            prefetch 3, model tool calls 0, metered model calls 0 (the adjudicator reply is scripted offline)
+
+REAL_004's dossier holds 11 sign-ins, not 15: the source repeats 4 lines (15 records,
+11 distinct ids) and the Investigator keeps one copy per id. The card text:
+"REAL_004 · Sign-in flagged with no risk detection · user30@splunkresearch.com ·
+Boardman, US · Successful (session created)".
+
+=== Task B: ALERT_001's burst ===
+BEFORE: "2 sign-ins · New York, US"  (Counter.most_common picked one of the tie)
+AFTER : "2 sign-ins · New York, US → Moscow, RU"
+Rows now carry the place: "09:00 · Microsoft Teams · LAPTOP-8271 (macOS) · New York, US"
+and "09:25 · Outlook · LAPTOP-6116 (Windows 10) · Moscow, RU".
+ALERT_002's single-place burst is unchanged: "Seattle, US".
+
+=== tests ===
+Red: 7 failed in the two test files (4 window, 3 burst). Green: 730 passed (was 723; +7).
+
+=== full suite ===
+730 passed in 31.41s
+
+=== files changed ===
+itdr_agent/fixture_store.py, itdr_agent/orchestrator.py, itdr_agent/summary.py, app.py,
+tests/test_real_data.py, tests/test_evidence_tree.py, PROGRESS.md,
+checklists/real-data-window-burst.md, checklists/real-data-window-burst-evidence.txt (this file)

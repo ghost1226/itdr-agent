@@ -11,7 +11,6 @@ be unit-tested and reused by the CLI and the GUI.
 
 from __future__ import annotations
 
-from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -410,8 +409,19 @@ def _outcome(event: dict[str, Any]) -> str:
 
 
 def _place_of(events: list[dict[str, Any]]) -> str:
-    places = Counter(_place(e) for e in events if e.get("location"))
-    return places.most_common(1)[0][0] if places else "unknown place"
+    """The place(s) in time order: one place as before, several as a chain.
+
+    A tie used to hide the travel: ``Counter.most_common(1)`` picked one of
+    two places, so an impossible-travel burst read as a single city.
+    """
+    places: list[str] = []
+    for event in sorted(events, key=lambda e: e["createdDateTime"]):
+        if not event.get("location"):
+            continue
+        place = _place(event)
+        if place not in places:
+            places.append(place)
+    return " → ".join(places) if places else "unknown place"
 
 
 def _span(events: list[dict[str, Any]], key: str) -> str:
@@ -455,6 +465,7 @@ def evidence_tree(alert: dict[str, Any], dossier: Any) -> dict[str, Any]:
             "time": f"{_ts(e['createdDateTime']):%H:%M}",
             "app": e.get("appDisplayName") or "",
             "device": _device_label(e),
+            "place": _place(e),
             "outcome": _outcome(e),
             "technique": lit.get(e.get("id", "")),
         }

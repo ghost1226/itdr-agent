@@ -1194,7 +1194,7 @@ def _evidence_tree(run: GuiRun) -> None:
     )
     rows = "".join(
         f'<div class="cs-row{" lit" if r["technique"] else ""}{dim(r["ts"])}">'
-        f'<span class="t">{e(r["time"])}</span><span>{e(r["app"])} · {e(r["device"])}</span>'
+        f'<span class="t">{e(r["time"])}</span><span>{e(r["app"])} · {e(r["device"])} · {e(r["place"])}</span>'
         f'<span class="o{" ok" if r["outcome"] == "Success" and not r["technique"] else ""}">'
         f'{e(r["outcome"]).upper() if r["technique"] else e(r["outcome"])}'
         f'{" · " + e(r["technique"]) if r["technique"] else ""}</span></div>'

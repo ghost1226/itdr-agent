@@ -43,6 +43,7 @@ from .adjudicator import (
     find_unsafe_rollbacks,
     is_unsafe_rollback,
 )
+from .fixture_store import set_window_anchor, window_anchor
 from .human import ANALYST_OPTIONS, ReviewAbortedError, Reviewer
 from .investigator import InvestigationTimeoutError
 from .trace import RUNS_DIRNAME, RunTrace
@@ -254,6 +255,11 @@ class Orchestrator:
 
         dossier: InvestigatorOutput | None = None
         report: AdjudicatorOutput | None = None
+        # The look-back window is measured from this alert, not the store's
+        # newest event: REAL_004 (2023-01-24) would otherwise fall outside the
+        # 168-hour window of a store whose newest event is 2023-08-01.
+        previous_anchor = window_anchor()
+        set_window_anchor(alert.get("createdDateTime"))
         try:
             assert_synthetic(alert)  # governance: no real domains
 
@@ -340,6 +346,7 @@ class Orchestrator:
                 )
             raise
         finally:
+            set_window_anchor(previous_anchor)
             # Write the trace even when the run fails (timeout, MITRE
             # rejection, any exception), so a bad run leaves evidence too.
             self._trace.write(trace_path, dossier=dossier, report=report)

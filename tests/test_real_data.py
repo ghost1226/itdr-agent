@@ -457,3 +457,78 @@ def test_real_004_card_reports_the_real_success(real_dir: Path) -> None:
     alert = {a["id"]: a for a in _jsonl(real_dir / "alerts.jsonl")}["REAL_004"]
     assert summary.stage(alert) == "Successful (session created)"
     assert "Successful (session created)" in summary.short_summary(alert)
+
+
+# --- the look-back window is anchored at the alert --------------------------
+
+
+def test_window_anchor_reads_from_the_alert(real_dir: Path, monkeypatch) -> None:
+    """The store's newest event is 2023-08-01; REAL_004's alert is 2023-01-24."""
+    monkeypatch.delenv("ITDR_FIXTURES_DIR", raising=False)
+    store = load_fixtures(real_dir)
+    upn = "user30@splunkresearch.com"
+    assert store.sign_in_history(upn, 168) == []
+    with fixture_store.window_anchored_at("2023-01-24T23:15:19.2289311+00:00"):
+        assert len(store.sign_in_history(upn, 168)) == 15
+
+
+def test_window_anchor_is_scoped(real_dir: Path, monkeypatch) -> None:
+    """The anchor is a context, not a permanent change to the store."""
+    monkeypatch.delenv("ITDR_FIXTURES_DIR", raising=False)
+    store = load_fixtures(real_dir)
+    upn = "user30@splunkresearch.com"
+    with fixture_store.window_anchored_at("2023-01-24T23:15:19.2289311+00:00"):
+        assert len(store.sign_in_history(upn, 168)) == 15
+    assert store.sign_in_history(upn, 168) == []
+
+
+def test_window_upper_edge_keeps_events_after_the_alert(real_dir: Path, monkeypatch) -> None:
+    """The lower edge moves to the alert; the upper edge stays at the store's now."""
+    monkeypatch.delenv("ITDR_FIXTURES_DIR", raising=False)
+    store = load_fixtures(real_dir)
+    upn = "user30@splunkresearch.com"
+    with fixture_store.window_anchored_at("2023-01-24T23:13:31.9430219+00:00"):
+        assert len(store.sign_in_history(upn, 1)) == 15
+
+
+def test_orchestrator_anchors_real_004(real_dir: Path, monkeypatch, tmp_path) -> None:
+    """A run on REAL_004 sees its own 15 sign-ins, not the store's clock."""
+    from itdr_agent.adjudicator import Adjudicator
+    from itdr_agent.human import ScriptedReviewer
+    from itdr_agent.investigator import Investigator
+    from itdr_agent.orchestrator import Orchestrator
+
+    class _FinalInvestigator:
+        def next_action(self, _messages):
+            return {"action": "final"}
+
+    class _ScriptedAdjudicator:
+        def complete(self, _messages):
+            return json.dumps(
+                {
+                    "verdict": "SUSPICIOUS",
+                    "confidence": 0.75,
+                    "narrative": "Two successful sign-ins from different places.",
+                    "containment_steps": [],
+                    "recommended_actions": [],
+                    "mitre_techniques_observed": [],
+                    "audit_notes": "",
+                }
+            )
+
+    monkeypatch.delenv("ITDR_FIXTURES_DIR", raising=False)
+    store = load_fixtures(real_dir)
+    monkeypatch.setattr(fixture_store, "_STORE", store)
+    alert = {a["id"]: a for a in store.alerts}["REAL_004"]
+    run = Orchestrator(
+        Investigator(_FinalInvestigator()),
+        Adjudicator(_ScriptedAdjudicator()),
+        ScriptedReviewer(),
+        audit_log=tmp_path / "audit.jsonl",
+        mode="offline",
+    )
+    result = run.run(alert)
+    # The source repeats 4 lines (15 lines, 11 distinct ids); the dossier keeps
+    # one copy of each event, so all 11 of the user's sign-ins are present.
+    assert len(result.dossier.sign_in_history) == 11
+    assert result.report.verdict.value == "SUSPICIOUS"
