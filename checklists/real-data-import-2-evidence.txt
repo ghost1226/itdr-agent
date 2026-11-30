@@ -1,0 +1,74 @@
+real-data-import-2 — evidence (pi brief 2026-11-30, no commits, no network)
+
+=== source file ===
+data/sources/splunk_attack_data/azure_ad_successful_authentication_from_different_ips-azuread.log
+sha256 7de7bf2e60ee2746ab4cabfb714ffc42e7a1d839e7b5f33b2b0d07f228266a86 (matches the brief)
+size   58284 bytes (matches the brief)
+15 lines, category SignInLogs, user30@splunkresearch.com, 2023-01-24 23:13-23:15 UTC
+9 x errorCode 0, 4 x 50140, 2 x 50074; two IPs/places (Boardman US / Firefox, Buffalo US / Chrome)
+
+=== regenerated fixtures (data/fixtures_real) ===
+sign_ins 46 | alerts 4 | users 32 | ground_truth 4 | risk_detections 3 | directory_audits 0
+alerts: REAL_001, REAL_002, REAL_003, REAL_004
+REAL_004: 2023-01-24T23:15:19.2289311+00:00 | Azure Portal | Boardman, US | status errorCode 0
+          riskEventTypes_v2 [] | riskLevelAggregated none | riskState none
+REAL_004 ground truth: {"alert_id": "REAL_004", "scenario": "real_public_successful_signin_two_ips",
+  "expected_verdict": null, "expected_mitre": [], "is_benign": null,
+  "label_source": "none: the source labels no derived sign-in"}
+user30 profile: {"id": "40b61050-e814-4ae5-8ffe-66b6f0c53998", "userPrincipalName": "user30@splunkresearch.com",
+  "displayName": "User30", "department": "unknown", "jobTitle": "unknown", "manager": "unknown",
+  "hireDate": "unknown", "accountEnabled": null}
+
+=== REAL_001-003 lines are byte-for-byte the same ===
+git diff -- data/fixtures_real/alerts.jsonl is a single appended line:
+@@ -1,3 +1,4 @@
+ {"id": "REAL_001", ...}
+ {"id": "REAL_002", ...}
+ {"id": "REAL_003", ...}
++{"id": "REAL_004", ...}
+sha256 of the first three lines: 511f7e01d2c604a872576f9776ec7023550b403f46e25b0c8788586d85c7aa74
+  -> pinned in tests/test_real_data.py::test_real_001_to_003_alerts_are_unchanged
+data/fixtures/ (synthetic) is untouched: git diff -- data/fixtures/ is empty.
+
+=== the card for REAL_004 ===
+stage: Successful (session created)
+short: REAL_004 · Sign-in flagged with no risk detection · user30@splunkresearch.com · Boardman, US · Successful (session created)
+card : Sign-in flagged · Azure Portal · Boardman, US · 2023-01-24 23:15Z
+h1   : user30@splunkresearch.com had 0 sign-ins in the window. Alerted sign-in: Successful (session created) on Azure Portal from Boardman, US. Not enough data to decide; escalate for manual review.
+note : ... Authentication result: Successful (session created). ... Stage: Successful (session created).
+
+=== offline run, same path as REAL_001 (Orchestrator, no model) ===
+{"alert_id": "REAL_001", "verdict": "INSUFFICIENT_DATA", "confidence": 0.0, "short_circuited": true,
+ "llm_called": false, "model_calls": 0, "code_prefetch_calls": 3, "model_tool_calls": 0,
+ "questions_asked": 0, "dossier_sign_ins": 0, "dossier_profile": true,
+ "stage_line": "Not in the data (risk detection only)", "card_stage": "Not in the data (risk detection only)"}
+{"alert_id": "REAL_004", "verdict": "INSUFFICIENT_DATA", "confidence": 0.0, "short_circuited": true,
+ "llm_called": false, "model_calls": 0, "code_prefetch_calls": 3, "model_tool_calls": 0,
+ "questions_asked": 0, "dossier_sign_ins": 0, "dossier_profile": true,
+ "stage_line": "Successful (session created)", "card_stage": "Successful (session created)"}
+
+FINDING (not fixed, needs Joe's call): the fixture store's "now" is the newest event in the
+whole set, 2023-08-01T19:55:31.776Z. REAL_004's sign-ins are 2023-01-24, 189 days earlier, so
+the 168-hour pre-fetch window (now - 168h) returns 0 records and the run short-circuits to
+INSUFFICIENT_DATA. The card's stage line is still correct because it reads the alert's own real
+status. The window is anchored to the store's clock, not the alert's createdDateTime; anchoring
+it to the alert would let REAL_004's own 15 sign-ins reach the Investigator. Reported, not changed:
+the brief asked for the same path as REAL_001 and a report, and this is a design change.
+
+=== full suite ===
+723 passed in 31.22s
+
+=== importer run twice ===
+identical: True (7 files, byte-for-byte)
+
+=== finish_check ===
+PASS: 19/19 steps checked off, every output present (real-data-import-2.md)
+
+=== files changed ===
+data/sources/splunk_attack_data/azure_ad_successful_authentication_from_different_ips-azuread.log (new)
+scripts/import_splunk_azuread.py
+data/fixtures_real/{sign_ins,alerts,users,ground_truth}.jsonl, NOTICE.md
+tests/test_real_data.py
+README.md (three logs, techniques, REAL_004 derivation, 723 tests)
+checklists/real-data-import-2.md, checklists/real-data-import-2-evidence.txt (this file)
+PROGRESS.md

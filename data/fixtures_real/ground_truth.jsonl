@@ -1,3 +1,4 @@
 {"alert_id": "REAL_001", "scenario": "real_public_thin_data", "expected_verdict": "INSUFFICIENT_DATA", "expected_mitre": [], "is_benign": false}
 {"alert_id": "REAL_002", "scenario": "real_public_thin_data", "expected_verdict": "INSUFFICIENT_DATA", "expected_mitre": [], "is_benign": false}
 {"alert_id": "REAL_003", "scenario": "real_public_thin_data", "expected_verdict": "INSUFFICIENT_DATA", "expected_mitre": [], "is_benign": false}
+{"alert_id": "REAL_004", "scenario": "real_public_successful_signin_two_ips", "expected_verdict": null, "expected_mitre": [], "is_benign": null, "label_source": "none: the source labels no derived sign-in"}

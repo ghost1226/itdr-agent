@@ -68,7 +68,7 @@ The 10 alerts: 5 attacks (impossible travel, MFA fatigue, anonymous IP, app cons
 
 ## Optional: public real data (Splunk attack_data)
 
-`data/fixtures_real/` is an optional second data set built from two public, anonymized Azure AD logs in [Splunk `attack_data`](https://github.com/splunk/attack_data) (Apache-2.0, Copyright Splunk Inc.), technique `T1110.003` (password spraying). It is **not used in the evaluation numbers**: `data/fixtures/` stays the default and the only source of the scores.
+`data/fixtures_real/` is an optional second data set built from three public, anonymized Azure AD logs in [Splunk `attack_data`](https://github.com/splunk/attack_data) (Apache-2.0, Copyright Splunk Inc.), techniques `T1110.003` (password spraying) and `T1110.001` (password guessing). `REAL_001`–`REAL_003` come from the risk detections; `REAL_004` is derived from the sign-ins: the first successful sign-in whose IP differs from an earlier successful sign-in by the same user. It is **not used in the evaluation numbers**: `data/fixtures/` stays the default and the only source of the scores.
 
 Regenerate it (deterministic, stdlib only — two runs give byte-identical files):
 
@@ -83,7 +83,7 @@ export ITDR_FIXTURES_DIR=data/fixtures_real   # macOS / Linux
 set ITDR_FIXTURES_DIR=data\fixtures_real       # Windows (cmd)
 ```
 
-When it is set, the fixture store loads `sign_ins.jsonl`, `risk_detections.jsonl`, `alerts.jsonl` (`REAL_001`–`REAL_003`), `users.jsonl`, and `directory_audits.jsonl` from that folder. A missing required file raises instead of silently falling back to the synthetic set. `risk_detections.jsonl` is optional; when present it feeds `get_risky_user_report`, so a user with a detection but no in-window sign-ins still gets a report.
+When it is set, the fixture store loads `sign_ins.jsonl`, `risk_detections.jsonl`, `alerts.jsonl` (`REAL_001`–`REAL_004`), `users.jsonl`, and `directory_audits.jsonl` from that folder. A missing required file raises instead of silently falling back to the synthetic set. `risk_detections.jsonl` is optional; when present it feeds `get_risky_user_report`, so a user with a detection but no in-window sign-ins still gets a report.
 
 The orchestrator's anonymization gate (`itdr_agent.orchestrator.ALLOWED_EMAIL_DOMAINS`) allows `splunkresearch.com` for this public set and still refuses every other non-synthetic domain.
 
@@ -93,7 +93,7 @@ The orchestrator's anonymization gate (`itdr_agent.orchestrator.ALLOWED_EMAIL_DO
 pytest
 ```
 
-703 tests, no network, no API key needed. The model is mocked in every unit test.
+723 tests, no network, no API key needed. The model is mocked in every unit test.
 
 ## Run the demo
 

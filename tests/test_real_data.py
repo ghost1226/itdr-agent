@@ -8,6 +8,7 @@ on generated state.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -54,12 +55,12 @@ def real_dir(tmp_path_factory) -> Path:
 
 
 def test_import_writes_expected_counts(real_dir: Path) -> None:
-    assert len(_jsonl(real_dir / "sign_ins.jsonl")) == 31
+    assert len(_jsonl(real_dir / "sign_ins.jsonl")) == 46
     assert len(_jsonl(real_dir / "risk_detections.jsonl")) == 3
-    assert len(_jsonl(real_dir / "alerts.jsonl")) == 3
+    assert len(_jsonl(real_dir / "alerts.jsonl")) == 4
     assert len(_jsonl(real_dir / "directory_audits.jsonl")) == 0
     assert (real_dir / "directory_audits.jsonl").read_text(encoding="utf-8") == ""
-    assert len(_jsonl(real_dir / "ground_truth.jsonl")) == 3
+    assert len(_jsonl(real_dir / "ground_truth.jsonl")) == 4
     users = _jsonl(real_dir / "users.jsonl")
     source_upns = {
         record["userPrincipalName"]
@@ -67,7 +68,7 @@ def test_import_writes_expected_counts(real_dir: Path) -> None:
         for record in _jsonl(real_dir / name)
     }
     assert {user["userPrincipalName"] for user in users} == source_upns
-    assert len(users) == len(source_upns) == 31
+    assert len(users) == len(source_upns) == 32
 
 
 def test_import_is_idempotent(tmp_path: Path) -> None:
@@ -114,13 +115,19 @@ def test_sign_ins_sorted_by_time_then_id(real_dir: Path) -> None:
 def test_alerts_match_the_fixture_shape(real_dir: Path) -> None:
     ground_truth = {row["alert_id"]: row for row in _jsonl(real_dir / "ground_truth.jsonl")}
     alerts = _jsonl(real_dir / "alerts.jsonl")
-    assert [alert["id"] for alert in alerts] == ["REAL_001", "REAL_002", "REAL_003"]
-    assert [alert["userPrincipalName"] for alert in alerts] == [
+    assert [alert["id"] for alert in alerts] == [
+        "REAL_001",
+        "REAL_002",
+        "REAL_003",
+        "REAL_004",
+    ]
+    detection_alerts = alerts[:3]
+    assert [alert["userPrincipalName"] for alert in detection_alerts] == [
         "ava.brown@splunkresearch.com",
         "lucas.martin@splunkresearch.com",
         "liam.johnson@splunkresearch.com",
     ]
-    for alert in alerts:
+    for alert in detection_alerts:
         assert set(alert) == {
             "id",
             "createdDateTime",
@@ -158,6 +165,9 @@ def test_notice_credits_the_license(real_dir: Path) -> None:
         "Apache-2.0",
         "Copyright Splunk Inc.",
         "T1110.003",
+        "T1110.001",
+        "azure_ad_successful_authentication_from_different_ips",
+        "derived from the sign-ins",
         "lowercas",
         "not a real tenant",
     ):
@@ -190,8 +200,13 @@ def test_env_unset_loads_the_default_synthetic_set(monkeypatch) -> None:
 def test_env_set_loads_the_real_set(monkeypatch, real_dir: Path) -> None:
     monkeypatch.setenv("ITDR_FIXTURES_DIR", str(real_dir))
     store = load_fixtures()
-    assert [alert["id"] for alert in store.alerts] == ["REAL_001", "REAL_002", "REAL_003"]
-    assert len(store.sign_ins) == 31
+    assert [alert["id"] for alert in store.alerts] == [
+        "REAL_001",
+        "REAL_002",
+        "REAL_003",
+        "REAL_004",
+    ]
+    assert len(store.sign_ins) == 46
     assert len(store.risk_detections) == 3
     assert store.users[0]["userPrincipalName"].endswith("@splunkresearch.com")
 
@@ -250,7 +265,7 @@ def test_generated_real_fixtures_are_a_fresh_render(tmp_path: Path) -> None:
 
 def test_real_alerts_carry_no_invented_status(real_dir: Path) -> None:
     """A risk detection has no sign-in result, so the alert must not invent one."""
-    for alert in _jsonl(real_dir / "alerts.jsonl"):
+    for alert in _jsonl(real_dir / "alerts.jsonl")[:3]:
         assert "status" not in alert, alert["id"]
 
 
@@ -277,7 +292,7 @@ def test_real_alert_card_never_claims_success(real_dir: Path) -> None:
         user_profile={},
     )
     result = SimpleNamespace(report=report, dossier=dossier)
-    for alert in _jsonl(real_dir / "alerts.jsonl"):
+    for alert in _jsonl(real_dir / "alerts.jsonl")[:3]:
         texts = [
             summary.short_summary(alert),
             summary.alert_line(alert),
@@ -288,3 +303,157 @@ def test_real_alert_card_never_claims_success(real_dir: Path) -> None:
         for text in texts:
             assert "successful" not in text.lower(), f"{alert['id']}: {text}"
         assert "Not in the data (risk detection only)" in summary.short_summary(alert)
+
+
+# --- the third source: successful sign-ins from two IPs --------------------
+
+THIRD_SOURCE = (
+    PROJECT_ROOT
+    / "data"
+    / "sources"
+    / "splunk_attack_data"
+    / "azure_ad_successful_authentication_from_different_ips-azuread.log"
+)
+
+
+def _third_source_signins() -> list[dict]:
+    return importer._properties(
+        importer.DEFAULT_SOURCE_DIR / importer.SUCCESSFUL_TWO_IPS_LOG,
+        lowercase_upn=True,
+    )
+
+
+def test_source_file_sha256_is_pinned() -> None:
+    """The third source is the pinned public file, byte for byte."""
+    data = THIRD_SOURCE.read_bytes()
+    assert len(data) == 58284
+    assert hashlib.sha256(data).hexdigest() == (
+        "7de7bf2e60ee2746ab4cabfb714ffc42e7a1d839e7b5f33b2b0d07f228266a86"
+    )
+
+
+def test_derivation_picks_the_first_ip_change() -> None:
+    """The first success whose IP differs from an earlier success."""
+    record = importer._first_ip_change_signin(_third_source_signins())
+    assert record is not None
+    assert record["createdDateTime"] == "2023-01-24T23:15:19.2289311+00:00"
+    assert record["userPrincipalName"] == "user30@splunkresearch.com"
+    assert record["appDisplayName"] == "Azure Portal"
+    assert record["ipAddress"] == "35.1.2.153"
+    assert record["status"]["errorCode"] == 0
+
+
+def test_derivation_sorts_before_choosing() -> None:
+    """The source is newest-first; the rule must read oldest-first."""
+    records = [
+        {
+            "id": "late",
+            "userPrincipalName": "u@x.com",
+            "createdDateTime": "2023-01-01T00:02:00Z",
+            "ipAddress": "10.0.0.2",
+            "status": {"errorCode": 0},
+        },
+        {
+            "id": "early",
+            "userPrincipalName": "u@x.com",
+            "createdDateTime": "2023-01-01T00:00:00Z",
+            "ipAddress": "10.0.0.1",
+            "status": {"errorCode": 0},
+        },
+    ]
+    assert importer._first_ip_change_signin(records)["id"] == "late"
+
+
+def test_derivation_returns_nothing_for_one_ip() -> None:
+    one_ip = [
+        {
+            "id": "a",
+            "userPrincipalName": "u@x.com",
+            "createdDateTime": "2023-01-01T00:00:00Z",
+            "ipAddress": "10.0.0.1",
+            "status": {"errorCode": 0},
+        },
+        {
+            "id": "b",
+            "userPrincipalName": "u@x.com",
+            "createdDateTime": "2023-01-01T00:01:00Z",
+            "ipAddress": "10.0.0.1",
+            "status": {"errorCode": 0},
+        },
+    ]
+    assert importer._first_ip_change_signin(one_ip) is None
+    # A failed attempt from another IP is not an earlier successful sign-in.
+    failed_elsewhere = [
+        {
+            "id": "a",
+            "userPrincipalName": "u@x.com",
+            "createdDateTime": "2023-01-01T00:00:00Z",
+            "ipAddress": "10.0.0.1",
+            "status": {"errorCode": 50140},
+        },
+        {
+            "id": "b",
+            "userPrincipalName": "u@x.com",
+            "createdDateTime": "2023-01-01T00:01:00Z",
+            "ipAddress": "10.0.0.2",
+            "status": {"errorCode": 0},
+        },
+    ]
+    assert importer._first_ip_change_signin(failed_elsewhere) is None
+
+
+def test_real_004_is_derived_from_the_sign_in(real_dir: Path) -> None:
+    """REAL_004 copies one real sign-in; no risk is invented."""
+    alert = {a["id"]: a for a in _jsonl(real_dir / "alerts.jsonl")}["REAL_004"]
+    assert set(alert) == {
+        "id",
+        "createdDateTime",
+        "userPrincipalName",
+        "appDisplayName",
+        "ipAddress",
+        "location",
+        "riskLevelAggregated",
+        "riskState",
+        "riskEventTypes_v2",
+        "status",
+    }
+    assert alert["createdDateTime"] == "2023-01-24T23:15:19.2289311+00:00"
+    assert alert["userPrincipalName"] == "user30@splunkresearch.com"
+    assert alert["appDisplayName"] == "Azure Portal"
+    assert alert["ipAddress"] == "35.1.2.153"
+    assert alert["location"]["city"] == "Boardman"
+    assert alert["location"]["state"] == "Oregon"
+    assert alert["location"]["countryOrRegion"] == "US"
+    assert alert["riskEventTypes_v2"] == []
+    assert alert["riskLevelAggregated"] == "none"
+    assert alert["riskState"] == "none"
+    assert alert["status"]["errorCode"] == 0
+
+
+def test_real_001_to_003_alerts_are_unchanged(real_dir: Path) -> None:
+    """The detection-derived lines must not move when a derived alert is added."""
+    lines = (real_dir / "alerts.jsonl").read_text(encoding="utf-8").splitlines()
+    assert hashlib.sha256("\n".join(lines[:3]).encode()).hexdigest() == (
+        "511f7e01d2c604a872576f9776ec7023550b403f46e25b0c8788586d85c7aa74"
+    )
+
+
+def test_real_004_ground_truth_has_no_invented_verdict(real_dir: Path) -> None:
+    """The source labels nothing here, so the row must not pick a verdict."""
+    rows = {row["alert_id"]: row for row in _jsonl(real_dir / "ground_truth.jsonl")}
+    assert set(rows) == {"REAL_001", "REAL_002", "REAL_003", "REAL_004"}
+    row = rows["REAL_004"]
+    assert row["scenario"] == "real_public_successful_signin_two_ips"
+    assert row["expected_verdict"] is None
+    assert row["is_benign"] is None
+    assert row["expected_mitre"] == []
+    assert row["label_source"]
+
+
+def test_real_004_card_reports_the_real_success(real_dir: Path) -> None:
+    """The derived alert carries the record's real status, so the card says so."""
+    from itdr_agent import summary
+
+    alert = {a["id"]: a for a in _jsonl(real_dir / "alerts.jsonl")}["REAL_004"]
+    assert summary.stage(alert) == "Successful (session created)"
+    assert "Successful (session created)" in summary.short_summary(alert)
