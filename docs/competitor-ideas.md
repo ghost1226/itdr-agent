@@ -18,6 +18,10 @@ This list now has two sources:
   that helps with the move to post-quantum cryptography. The P1 candidate in
   the "Post-quantum candidates (2026-12-08)" section below cites MITRE ATT&CK,
   Microsoft Learn and NIST, which Jessica searched on 2026-12-08.
+- **Agent practice (2026-12-08).** Not competitors: P2 comes from a talk by
+  Lauren Tan (Cursor) on getting agents to verify their own work, P3 from
+  lecture 1 of Stanford CS329A (self-improving AI agents); Jessica read both
+  transcripts on 2026-12-08 and paraphrased them, with no quote invented.
 
 **Candidates, not commitments.** Joe picks. Nothing here is on the build plan,
 nothing here changes the agent: it stays **read-only**, it still runs on
@@ -411,5 +415,65 @@ looks. **Candidates, not commitments** — the agent stays **read-only** and on
   are read). Both are Microsoft Graph names and must pass the
   `graph-field-check` skill before any code uses them. Synthetic only; a live
   tenant read would need an application-read permission and stays on hold.
+- **Size:** M.
+
+---
+
+## Agent-practice candidates (2026-12-08)
+
+From Lauren Tan's talk on trusting coding agents (Cursor; transcript read by
+Jessica on 2026-12-08): an agent that can open the real app and check its own
+change is one you can trust; without that, the human is the verifier and the
+bottleneck. **Candidates, not commitments** — the agent stays **read-only** and
+on **synthetic data**.
+
+## P2 — A feature map of the GUI for coding agents
+
+- **Inspired by:** Lauren Tan's "feature map": one file that tells a coding
+  agent where every feature of the app lives, how a user reaches it, and which
+  element to select, so a vague report ("the audit page looks wrong") leads
+  straight to the right page and code.
+- **What:** `docs/feature-map.md` listing each page of the Streamlit GUI (the
+  nav has Queue, Investigation, Audit log; plus the Investigation panels such as
+  the evidence tree and "Containment: your countersign"), how to reach it, the
+  widget keys an `AppTest` run can press (e.g. `nav_queue`), the function in
+  `app.py` that draws it, and the test that covers it. A test fails when a nav
+  button or page is added without a feature-map entry, so the map cannot drift.
+  A coding agent (Pi, Claude) reads it before any GUI fix and checks the fix
+  with Streamlit's `AppTest` runner, which needs no browser or server.
+- **Why it fits a read-only agent:** it is documentation and a test for the
+  developers' agents; the ITDR agent itself is unchanged and still
+  executes nothing (PROJECT_BRIEF C2).
+- **Files it would touch:** `docs/feature-map.md`, `tests/test_app.py` (or a
+  new `tests/test_feature_map.py`), `AGENTS.md` (one line: read the map first),
+  `README.md` link.
+- **Data it needs:** none beyond the repo: page names and widget keys come from
+  `app.py`; runs use the committed synthetic fixtures.
+- **Size:** S.
+
+## P3 — Ask the Adjudicator more than once and flag disagreement
+
+- **Inspired by:** the "large language monkeys" result covered in lecture 1 of
+  Stanford CS329A (cs329a.stanford.edu): asking a model the same question many
+  times and letting a verifier pick the answer beats asking once, because one
+  answer hides how unsure the model is.
+- **What:** an opt-in setting (default off) that runs the Adjudicator 3 times
+  on the same dossier. Every report still passes through all the existing code
+  guards (confidence, thin evidence, MITRE support, no-containment, rollbacks).
+  If the 3 verdicts agree, the report is shown as today. If they disagree, the
+  alert is marked "verdicts disagree" with the 3 verdicts side by side, its
+  verdict becomes INSUFFICIENT_DATA, and it goes to the analyst first.
+  Disagreement is a cheap signal of a low-confidence call that the model's own
+  confidence number can miss.
+- **Why it fits a read-only agent:** it only adds reads of the same dossier
+  and one more label for the analyst; the agent still executes nothing
+  (PROJECT_BRIEF C2), and the code guards stay the final word.
+- **Files it would touch:** `itdr_agent/orchestrator.py` (the repeat and the
+  vote), `itdr_agent/schemas.py` (the disagreement field), `app.py` (the
+  label), `scripts/evaluate.py` (agreement rate on the eval set), tests.
+- **Data it needs:** none new: the same dossier, 3 model calls instead of 1
+  (about 3x the tokens on that alert; the token meter shows it). Tested on the
+  committed synthetic fixtures with a scripted model, so the suite stays
+  offline.
 - **Size:** M.
 
