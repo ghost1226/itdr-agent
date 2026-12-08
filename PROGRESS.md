@@ -6,6 +6,8 @@
 
 ## State as of 2026-12-01
 
+- **Post-quantum candidate P1 (pqc-identity-idea, 2026-12-08) DONE (docs + tests only, no agent code):** Joe asked for an ITDR feature that helps with post-quantum cryptography. `docs/competitor-ideas.md` gains a "Post-quantum candidates (2026-12-08)" section with P1: flag certificate credentials added to an app or service principal ("Add service principal credentials", MITRE T1098.001) and report the certificate's key type against NIST IR 8547 (deprecated 2030, disallowed 2035); `keyCredentials` / `AsymmetricX509Cert` are named for the graph-field-check skill before any code uses them. Read-only, synthetic, a candidate not a commitment. `tests/test_pqc_idea.py` (5 tests). Red `ecee79a` → green `ea3b947`; **735 pass** (was 730). Checklist `checklists/pqc-identity-idea.md`.
+
 - **Drata SOC 2 competitor notes added to `docs/competitor-ideas.md` (docs only, no
   agent code), committed `b820cec` 2026-12-01:** the file now has a third
   source section, "Drata SOC 2 / SOC analyst framework", with four candidates
@@ -730,3 +732,6 @@ _Hashes up to the 2026-10-12 move to `~/itdr-agent` are from the pre-move copy a
 - `58fb7e5` — docs: PROGRESS — record 12693cf, 3172fea (teammate)
 - `d347427` — Add MIT license
 - `833f377` — README: Countersign header, Try-it button, badges, screenshots; PROGRESS — record 58fb7e5, d347427
+- `ecee79a` — pqc-identity-idea: red — checklist + tests pinning candidate P1 in docs/competitor-ideas.md; list 833f377
+- `ea3b947` — pqc-identity-idea: green — Post-quantum candidates (2026-12-08) section with P1 (T1098.001 + key type vs NIST IR 8547); README tests badge 735
+- (next) — pqc-identity-idea: PROGRESS + tick checklists/pqc-identity-idea.md; list ecee79a, ea3b947
