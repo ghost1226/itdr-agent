@@ -14,6 +14,10 @@ This list now has two sources:
   the Torq home page (https://torq.io/) in Chrome on 2026-11-25; the section
   has seven tabs. The six Q candidates in the "Torq candidates (2026-11-25)"
   section below come from that page, paraphrased, with no quote invented.
+- **Post-quantum (2026-12-08).** Not a competitor: Joe asked for a feature
+  that helps with the move to post-quantum cryptography. The P1 candidate in
+  the "Post-quantum candidates (2026-12-08)" section below cites MITRE ATT&CK,
+  Microsoft Learn and NIST, which Jessica searched on 2026-12-08.
 
 **Candidates, not commitments.** Joe picks. Nothing here is on the build plan,
 nothing here changes the agent: it stays **read-only**, it still runs on
@@ -365,3 +369,47 @@ invented. **Candidates, not commitments** — the agent stays **read-only** and 
   `itdr_agent/summary.py`, `tests/`.
 - **Size:** M.
 - **Note:** overlaps T9 and Q6; consider merging.
+
+---
+
+## Post-quantum candidates (2026-12-08)
+
+Joe asked for an ITDR feature that helps with post-quantum cryptography
+(PQC). Open-source PQC scanners already cover TLS endpoints and source code;
+none found covers identity credentials, which is where this agent already
+looks. **Candidates, not commitments** — the agent stays **read-only** and on
+**synthetic data**.
+
+## P1 — Quantum-vulnerable credentials added to apps
+
+- **Inspired by:** MITRE ATT&CK T1098.001, Additional Cloud Credentials
+  (https://attack.mitre.org/techniques/T1098/001/): attackers add their own
+  certificate or secret to an app or service principal to keep access. NIST
+  IR 8547 deprecates RSA and elliptic-curve keys at 112-bit security in
+  2030 and disallows them in 2035.
+- **What:** two parts. (1) Detection: a synthetic `directoryAudit` with the
+  activity "Add service principal credentials" (or "Update application –
+  Certificates and secrets management"); the Investigator flags it as possible
+  persistence (T1098.001) when the actor or timing is unusual, since routine
+  rotation by admins or pipelines is the common false positive. (2) Crypto
+  posture: for the certificate that was added, the report states its key
+  algorithm and size (for example RSA-2048 or EC P-256), marks it
+  quantum-vulnerable, and gives the IR 8547 dates. A later step could list
+  every app's certificate credentials the same way (an identity crypto
+  inventory).
+- **Why it fits a read-only agent:** it reads audit records and certificate
+  metadata and writes a finding; the agent executes nothing (PROJECT_BRIEF
+  C2) and never rotates a key. Any key change stays a recommendation for a
+  human.
+- **Files it would touch:** `itdr_agent/data_generator.py`,
+  `data/fixtures/` (new synthetic alert, audit and app records + ground
+  truth), `itdr_agent/fixture_store.py`, `itdr_agent/investigator.py`,
+  `itdr_agent/summary.py`, `app.py`, `tests/`.
+- **Data it needs:** `directoryAudits` (already loaded) plus the app's or
+  service principal's `keyCredentials` (type `AsymmetricX509Cert`, usage
+  `Verify`, `key` = the Base64 certificate, from which the key type and size
+  are read). Both are Microsoft Graph names and must pass the
+  `graph-field-check` skill before any code uses them. Synthetic only; a live
+  tenant read would need an application-read permission and stays on hold.
+- **Size:** M.
+

@@ -6,7 +6,7 @@
 
 [![Try it in your browser](https://img.shields.io/badge/Try_it-in_your_browser-2ea44f?style=for-the-badge)](https://countersign-itdr.streamlit.app/)
 
-![Python](https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Streamlit-GUI-FF4B4B?style=flat-square&logo=streamlit&logoColor=white) ![MITRE ATT&CK](https://img.shields.io/badge/MITRE-ATT%26CK-C8102E?style=flat-square) ![Tests](https://img.shields.io/badge/tests-730-2ea44f?style=flat-square) [![tests](https://github.com/ghost1226/itdr-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/ghost1226/itdr-agent/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+![Python](https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Streamlit-GUI-FF4B4B?style=flat-square&logo=streamlit&logoColor=white) ![MITRE ATT&CK](https://img.shields.io/badge/MITRE-ATT%26CK-C8102E?style=flat-square) ![Tests](https://img.shields.io/badge/tests-735-2ea44f?style=flat-square) [![tests](https://github.com/ghost1226/itdr-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/ghost1226/itdr-agent/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
 <sub>The browser demo runs in <b>offline mode</b>: no key, no model, synthetic data only. If it has been idle it may take about 30 seconds to wake up.</sub>
 
