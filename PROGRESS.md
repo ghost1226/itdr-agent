@@ -729,4 +729,4 @@ _Hashes up to the 2026-10-12 move to `~/itdr-agent` are from the pre-move copy a
 - (next) — real-data: PROGRESS — record 3415aa1
 - `58fb7e5` — docs: PROGRESS — record 12693cf, 3172fea (teammate)
 - `d347427` — Add MIT license
-- (next) — README: Countersign header, Try-it button, badges, screenshots; PROGRESS — record 58fb7e5, d347427
+- `833f377` — README: Countersign header, Try-it button, badges, screenshots; PROGRESS — record 58fb7e5, d347427
