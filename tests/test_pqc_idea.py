@@ -29,8 +29,10 @@ def _section() -> str:
 def _p1() -> str:
     section = _section()
     names = HEADING.findall(section)
-    assert names == ["P1"], names
-    return section[HEADING.search(section).start():]
+    assert names[:1] == ["P1"], names
+    matches = list(HEADING.finditer(section))
+    end = matches[1].start() if len(matches) > 1 else len(section)
+    return section[matches[0].start():end]
 
 
 def test_the_header_names_the_post_quantum_source():
@@ -62,3 +64,53 @@ def test_p1_stays_read_only_and_synthetic():
     block = _p1().lower()
     assert "executes nothing" in block
     assert "synthetic" in block
+
+
+FEATURE_MAP_MARKER = "## Agent-practice candidates (2026-12-08)"
+FM_HEADING = re.compile(r"^##\s+(P2)\s+—", flags=re.MULTILINE)
+
+
+def _p2() -> str:
+    text = IDEAS.read_text(encoding="utf-8")
+    assert FEATURE_MAP_MARKER in text, "no agent-practice section"
+    section = text[text.index(FEATURE_MAP_MARKER):]
+    match = FM_HEADING.search(section)
+    assert match, "no P2 candidate"
+    return section[match.start():]
+
+
+def test_p2_feature_map_cites_its_source_and_pages():
+    block = _p2()
+    assert "Lauren Tan" in block and "feature map" in block.lower()
+    for page in ("Queue", "Investigation", "Audit log"):
+        assert page in block, page
+    assert "AppTest" in block
+
+
+def test_p2_has_files_why_data_and_size_and_stays_offline():
+    block = _p2()
+    for line in ("Files it would touch", "Why it fits", "Data it needs", "Size"):
+        assert line in block, line
+    assert "executes nothing" in block.lower()
+
+
+def _p3() -> str:
+    text = IDEAS.read_text(encoding="utf-8")
+    section = text[text.index(FEATURE_MAP_MARKER):]
+    match = re.search(r"^##\s+P3\s+—", section, flags=re.MULTILINE)
+    assert match, "no P3 candidate"
+    return section[match.start():]
+
+
+def test_p3_sampling_cites_cs329a_and_keeps_the_guards():
+    block = _p3()
+    assert "CS329A" in block and "large language monkeys" in block.lower()
+    assert "Adjudicator" in block and "disagree" in block.lower()
+    assert "guards" in block.lower()
+
+
+def test_p3_has_files_why_data_and_size_and_stays_offline():
+    block = _p3()
+    for line in ("Files it would touch", "Why it fits", "Data it needs", "Size"):
+        assert line in block, line
+    assert "executes nothing" in block.lower()
