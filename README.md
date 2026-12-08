@@ -1,4 +1,33 @@
-# ITDR Identity Incident Builder
+<div align="center">
+
+# Countersign: Layer Zero
+
+### An AI agent for ITDR (Identity Threat Detection and Response). It investigates. You countersign.
+
+[![Try it in your browser](https://img.shields.io/badge/Try_it-in_your_browser-2ea44f?style=for-the-badge)](https://countersign-itdr.streamlit.app/)
+
+![Python](https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white) ![Streamlit](https://img.shields.io/badge/Streamlit-GUI-FF4B4B?style=flat-square&logo=streamlit&logoColor=white) ![MITRE ATT&CK](https://img.shields.io/badge/MITRE-ATT%26CK-C8102E?style=flat-square) ![Tests](https://img.shields.io/badge/tests-730-2ea44f?style=flat-square) [![tests](https://github.com/ghost1226/itdr-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/ghost1226/itdr-agent/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+
+<sub>The browser demo runs in <b>offline mode</b>: no key, no model, synthetic data only. If it has been idle it may take about 30 seconds to wake up.</sub>
+
+</div>
+
+<br>
+
+![The investigation screen: an MFA fatigue alert, the COMPROMISED verdict, the evidence tree and the agent's activity](docs/screenshots/investigation.png)
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/queue.png" alt="Identity incident queue with 10 alerts"><br><sub><b>Alert queue</b>: pick one, a few, or run them all</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/containment.png" alt="Containment step waiting for Approve, Edit or Reject"><br><sub><b>Your countersign</b>: approve, edit or reject every step</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/evidence-tree.png" alt="Evidence tree with the MFA-denied burst highlighted"><br><sub><b>Evidence tree</b>: every finding tied to the records behind it</sub></td>
+    <td align="center"><img src="docs/screenshots/audit-log.png" alt="Audit log of runs and decisions"><br><sub><b>Audit log</b>: every run and every decision, written down</sub></td>
+  </tr>
+</table>
+
+## About
 
 An AI agent that investigates an identity alert (for example, a risky Microsoft Entra ID sign-in) the way a SOC analyst would. It pulls the user's profile, sign-ins, device trust, directory audits, and risk report. It turns that evidence into a dossier, gives a verdict (COMPROMISED, SUSPICIOUS, FALSE_POSITIVE, or INSUFFICIENT_DATA) with a confidence score and MITRE ATT&CK techniques, and recommends containment steps. **It executes nothing.** A human approves, edits, or rejects every step.
 
