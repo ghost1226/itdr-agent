@@ -6,6 +6,7 @@
 
 ## State as of 2026-12-01
 
+- **Local-model candidate P4 (local-model-idea, 2026-12-08) DONE (docs + tests only, no agent code, nothing downloaded):** from an Instagram save Jessica reviewed (Joe: "yes"). `docs/competitor-ideas.md` gains P4: an opt-in offline mode that points the Adjudicator at Cisco's Foundation-Sec-8B running locally through Ollama's OpenAI-compatible endpoint; all code guards kept; license checked 2026-12-08 (base card Apache 2.0, built on Llama 3.1 8B so the Llama 3.1 Community License also applies; Instruct variant checked separately). `tests/test_pqc_idea.py` +2 tests; P3's helper now stops at the next candidate. Red `2f1a767` → green `4c3d688`; **741 pass** (was 739). Checklist `checklists/local-model-idea.md`.
 - **Agent-practice candidates P2 + P3 (agent-practice-ideas, 2026-12-08) DONE (docs + tests only, no agent code):** from talks Jessica read on 2026-12-08 (Joe: "yes do 1 and 2"). `docs/competitor-ideas.md` gains an "Agent-practice candidates (2026-12-08)" section: P2, a feature map of the GUI (pages, widget keys, AppTest) for coding agents (Lauren Tan, Cursor); P3, an opt-in run of the Adjudicator 3 times that marks disagreeing verdicts INSUFFICIENT_DATA for the analyst, all code guards kept (Stanford CS329A lecture 1, "large language monkeys"). `tests/test_pqc_idea.py` +4 tests; P1's test now allows candidates after P1. Red `8bacb8f` → green `68c49ae`; **739 pass** (was 735). Checklist `checklists/agent-practice-ideas.md`.
 - **Post-quantum candidate P1 (pqc-identity-idea, 2026-12-08) DONE (docs + tests only, no agent code):** Joe asked for an ITDR feature that helps with post-quantum cryptography. `docs/competitor-ideas.md` gains a "Post-quantum candidates (2026-12-08)" section with P1: flag certificate credentials added to an app or service principal ("Add service principal credentials", MITRE T1098.001) and report the certificate's key type against NIST IR 8547 (deprecated 2030, disallowed 2035); `keyCredentials` / `AsymmetricX509Cert` are named for the graph-field-check skill before any code uses them. Read-only, synthetic, a candidate not a commitment. `tests/test_pqc_idea.py` (5 tests). Red `ecee79a` → green `ea3b947`; **735 pass** (was 730). Checklist `checklists/pqc-identity-idea.md`.
 
@@ -738,4 +739,7 @@ _Hashes up to the 2026-10-12 move to `~/itdr-agent` are from the pre-move copy a
 - `0825117` — pqc-identity-idea: PROGRESS + tick checklists/pqc-identity-idea.md; list ecee79a, ea3b947
 - `8bacb8f` — agent-practice-ideas: red — tests pin candidates P2 (feature map) and P3 (repeat the Adjudicator)
 - `68c49ae` — agent-practice-ideas: green — P2 + P3 in docs/competitor-ideas.md, checklist, README tests badge 739
-- (next) — agent-practice-ideas: PROGRESS; list 0825117, 8bacb8f, 68c49ae
+- `e8d34b6` — agent-practice-ideas: PROGRESS — record P2 + P3; list 0825117, 8bacb8f, 68c49ae
+- `2f1a767` — local-model-idea: red — tests pin candidate P4 (offline triage with a local security model)
+- `4c3d688` — local-model-idea: green — P4 in docs/competitor-ideas.md, checklist, README tests badge 741
+- (next) — local-model-idea: PROGRESS; list e8d34b6, 2f1a767, 4c3d688
