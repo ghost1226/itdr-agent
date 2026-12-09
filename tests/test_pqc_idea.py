@@ -99,7 +99,9 @@ def _p3() -> str:
     section = text[text.index(FEATURE_MAP_MARKER):]
     match = re.search(r"^##\s+P3\s+—", section, flags=re.MULTILINE)
     assert match, "no P3 candidate"
-    return section[match.start():]
+    block = section[match.start():]
+    nxt = re.search(r"^##\s", block[3:], flags=re.MULTILINE)
+    return block[: nxt.start() + 3] if nxt else block
 
 
 def test_p3_sampling_cites_cs329a_and_keeps_the_guards():
@@ -114,3 +116,26 @@ def test_p3_has_files_why_data_and_size_and_stays_offline():
     for line in ("Files it would touch", "Why it fits", "Data it needs", "Size"):
         assert line in block, line
     assert "executes nothing" in block.lower()
+
+
+def _p4() -> str:
+    text = IDEAS.read_text(encoding="utf-8")
+    section = text[text.index(FEATURE_MAP_MARKER):]
+    match = re.search(r"^##\s+P4\s+—", section, flags=re.MULTILINE)
+    assert match, "no P4 candidate"
+    return section[match.start():]
+
+
+def test_p4_local_model_names_the_model_and_its_licenses():
+    block = _p4()
+    assert "Foundation-Sec-8B" in block and "Cisco" in block
+    assert "Apache 2.0" in block and "Llama 3.1 Community License" in block
+    assert "Ollama" in block and "guards" in block.lower()
+
+
+def test_p4_has_files_why_data_and_size_and_stays_offline():
+    block = _p4()
+    for line in ("Files it would touch", "Why it fits", "Data it needs", "Size"):
+        assert line in block, line
+    assert "executes nothing" in block.lower()
+    assert "opt-in" in block.lower()
