@@ -691,6 +691,42 @@ Then commit and say **"done."**
 
 ---
 
+## Checkpoint G: Live Microsoft Graph Layer (optional, after Checkpoint 7)
+
+Approved by Joe 2026-12-09 ("yes"). Full plan with Microsoft Learn sources: Jessica's vault note "ITDR — Microsoft Graph Live Plan". Swaps where the data comes from; the agents, prompts, guards and verdict logic do not change. G1-G4 need no tenant, no trial and no network. **After each sub-checkpoint, stop, show the evidence, and wait for Joe's go (AGENTS.md rule 9).**
+
+**Design rules:**
+- **No new dependency.** OAuth client-credentials token and requests via `httpx` (pinned). Tests use `httpx.MockTransport`; no test touches the network.
+- **One switch.** New `itdr_agent/graph_backend.py` returns `sim_api` or `graph_api` from `ITDR_GRAPH_MODE` (`sim` default, `live`). `tools.call_tool` and `adjudicator.fetch_baseline` call through it.
+- **Same errors.** `GraphApiError` subclasses `SimulatedGraphError`, so the Investigator's retry-once and data-gap handling are unchanged. A 429 keeps Graph's `Retry-After`.
+- **Same shapes.** Live records are trimmed to the allowlists in `tests/test_graph_fields.py` (`$select` where supported, then a key filter).
+- **Same window.** Look-back anchored at `window_anchor()` (the alert time), else the real clock.
+- **Safety locks.** Live mode raises a clear error unless `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID` and `GRAPH_CLIENT_SECRET` are all in `.env`. `scripts/evaluate.py` and `scripts/rerun.py` force `sim`. Output stays wrapped by `wrap_tool_output`. GET only: a test fails if `graph_api.py` uses any other HTTP verb. The secret never appears in an error, log or trace.
+
+**G1: the switch.** `graph_backend.py`; route `tools.call_tool` and `adjudicator.fetch_baseline` through it; pin eval scripts to `sim`.
+- Verify: every existing test still passes in `sim` mode; `live` without the three `.env` values raises; eval scripts run `sim` even when `ITDR_GRAPH_MODE=live` is set.
+
+**G2: token + transport** in `itdr_agent/graph_api.py`: client-credentials token cached until expiry, `@odata.nextLink` paging, HTTP errors mapped to `GraphApiError`.
+- Verify (mock transport): token fetched once and reused, refreshed after expiry; 2-page paging; 401/403/404/429/500 mapping; `Retry-After` kept; secret absent from every error string.
+
+**G3: the 5 functions**, same names, arguments and return shapes as `sim_api.py`. Recorded responses in `tests/fixtures_graph/`, modeled on the Learn page examples, synthetic values only.
+- `get_user_profile`: `GET /users/{upn}` with `$select`; 404 -> `None`.
+- `get_sign_in_history`: `GET /auditLogs/signIns`, filter by UPN and `createdDateTime ge` window start. The UPN filter is not confirmed on Learn: fallback filters on `userId` from the profile; test both paths.
+- `get_device_trust`: `GET /devices(deviceId='{id}')` (not `/devices/{id}`, which takes the object id), mapped to the sim's `deviceDetail` shape; 404 -> `None`.
+- `get_directory_audits`: two queries (initiated by the user; `targetResources/any` the user), merged, de-duplicated by `id`, windowed.
+- `get_risky_user_report`: profile lookup for the object id, then `GET /identityProtection/riskyUsers/{id}`; 404 -> `None`.
+- Verify: each function's mock tests pass; the field-allowlist tests run against live-mode output.
+
+**G4: security pass.** `pip-audit`, Semgrep (metrics off), a secret grep of the diff; PROGRESS.md updated; one commit per sub-checkpoint.
+
+**G5 (later, needs Joe's tenant and his explicit OK per AGENTS.md rule 1):** app registration with read-only `User.Read.All`, `AuditLog.Read.All`, `Directory.Read.All`, `Device.Read.All`, `IdentityRiskyUser.Read.All`; Joe consents and puts the secret in `.env`; P2 trial; planted test activity; check the two unconfirmed filters first; one live investigation logged in PROGRESS.md.
+
+**Files edited/created:** `itdr_agent/graph_backend.py`, `itdr_agent/graph_api.py`, `itdr_agent/tools.py`, `itdr_agent/adjudicator.py`, `scripts/evaluate.py`, `scripts/rerun.py`, `tests/test_graph_backend.py`, `tests/test_graph_api.py`, `tests/fixtures_graph/`.
+
+**Depends on:** Checkpoints 3, 4, 5, 7.
+
+---
+
 ## Dependency Graph
 
 ```

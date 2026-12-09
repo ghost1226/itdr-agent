@@ -4,8 +4,9 @@
 
 ---
 
-## State as of 2026-12-01
+## State as of 2026-12-09
 
+- **Checkpoint G (live Microsoft Graph layer) PLANNED, approved by Joe 2026-12-09 ("yes"); no code yet.** Spec in PLAN.md "Checkpoint G". Pi builds G1-G4 (no tenant, no network; mock-transport tests), Jessica reviews each, Joe says go between them. G5 (tenant, P2 trial, one live run) comes later with Joe's explicit OK. 741 tests pass at `9a13edf`.
 - **Local-model candidate P4 (local-model-idea, 2026-12-08) DONE (docs + tests only, no agent code, nothing downloaded):** from an Instagram save Jessica reviewed (Joe: "yes"). `docs/competitor-ideas.md` gains P4: an opt-in offline mode that points the Adjudicator at Cisco's Foundation-Sec-8B running locally through Ollama's OpenAI-compatible endpoint; all code guards kept; license checked 2026-12-08 (base card Apache 2.0, built on Llama 3.1 8B so the Llama 3.1 Community License also applies; Instruct variant checked separately). `tests/test_pqc_idea.py` +2 tests; P3's helper now stops at the next candidate. Red `2f1a767` → green `4c3d688`; **741 pass** (was 739). Checklist `checklists/local-model-idea.md`.
 - **Agent-practice candidates P2 + P3 (agent-practice-ideas, 2026-12-08) DONE (docs + tests only, no agent code):** from talks Jessica read on 2026-12-08 (Joe: "yes do 1 and 2"). `docs/competitor-ideas.md` gains an "Agent-practice candidates (2026-12-08)" section: P2, a feature map of the GUI (pages, widget keys, AppTest) for coding agents (Lauren Tan, Cursor); P3, an opt-in run of the Adjudicator 3 times that marks disagreeing verdicts INSUFFICIENT_DATA for the analyst, all code guards kept (Stanford CS329A lecture 1, "large language monkeys"). `tests/test_pqc_idea.py` +4 tests; P1's test now allows candidates after P1. Red `8bacb8f` → green `68c49ae`; **739 pass** (was 735). Checklist `checklists/agent-practice-ideas.md`.
 - **Post-quantum candidate P1 (pqc-identity-idea, 2026-12-08) DONE (docs + tests only, no agent code):** Joe asked for an ITDR feature that helps with post-quantum cryptography. `docs/competitor-ideas.md` gains a "Post-quantum candidates (2026-12-08)" section with P1: flag certificate credentials added to an app or service principal ("Add service principal credentials", MITRE T1098.001) and report the certificate's key type against NIST IR 8547 (deprecated 2030, disallowed 2035); `keyCredentials` / `AsymmetricX509Cert` are named for the graph-field-check skill before any code uses them. Read-only, synthetic, a candidate not a commitment. `tests/test_pqc_idea.py` (5 tests). Red `ecee79a` → green `ea3b947`; **735 pass** (was 730). Checklist `checklists/pqc-identity-idea.md`.
@@ -334,6 +335,8 @@ tracked in git under `data/fixtures/` (not gitignored). Tests may also
 regenerate them from a seed via `data_generator.write_fixtures(tmp_path, seed=...)`.
 
 ## What's Next
+
+**Checkpoint G1 (Thu 2026-12-10): the `ITDR_GRAPH_MODE` switch.** Follow PLAN.md "Checkpoint G" in order, red-green; stop after G1 with the evidence and wait for Joe's go before G2.
 
 **Review the 2026-11-30 third-file import and derived `REAL_004`.** Jessica checks the diff; Joe OKs the commit. The import is uncommitted and `checklists/real-data-import-2.md` + `checklists/real-data-import-2-evidence.txt` are the evidence. Joe also decides the finding: anchor the pre-fetch window to the alert's `createdDateTime` instead of the store's `now`, so REAL_004's own 15 sign-ins reach the Investigator (today the run short-circuits to INSUFFICIENT_DATA).
 
