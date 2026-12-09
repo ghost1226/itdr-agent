@@ -477,3 +477,34 @@ on **synthetic data**.
   offline.
 - **Size:** M.
 
+
+## P4 — Offline triage with a local security model
+
+- **Inspired by:** an Instagram post (@kerem.tech, saved 2026-12-08) listing
+  free local security models. The one that fits ITDR is Foundation-Sec-8B,
+  Cisco Foundation AI's security model, built for SOC work such as alert
+  triage (huggingface.co/fdtn-ai/Foundation-Sec-8B).
+- **What:** an opt-in setting (default off) that points the Adjudicator at a
+  model running on the analyst's own machine through Ollama's
+  OpenAI-compatible endpoint, instead of the hosted API. No API key, and no
+  alert data leaves the machine. Every report still passes through all the
+  existing code guards (confidence, thin evidence, MITRE support,
+  no-containment, rollbacks); the eval set measures how its verdicts compare
+  with the hosted model's before anyone relies on it.
+- **License, checked 2026-12-08:** the base model's Hugging Face card lists
+  Apache 2.0, and it is built on Meta's Llama 3.1 8B, so the
+  Llama 3.1 Community License also applies to the base. The Instruct variant's card has
+  shown a different license ("other"), so each variant is checked on its own
+  card before use. Audit the download (source, checksum, no install scripts)
+  before it runs.
+- **Why it fits a read-only agent:** it changes only where the model runs,
+  not what the agent may do; the agent still executes nothing (PROJECT_BRIEF
+  C2), and the code guards stay the final word.
+- **Files it would touch:** `itdr_agent/config.py` (the setting and the local
+  endpoint), `itdr_agent/__main__.py` (the client's `base_url`, today
+  OpenRouter), `scripts/evaluate.py` (local vs hosted agreement), README
+  (setup), tests.
+- **Data it needs:** none new: the same dossiers, on the committed synthetic
+  fixtures. The model is a multi-GB download (size to be measured at setup),
+  so the test suite uses a scripted model and stays offline.
+- **Size:** M.

@@ -7,7 +7,7 @@ Ollama. Candidate, not a commitment: read-only, synthetic data, nothing
 downloaded. Docs + tests only; no agent code.
 
 - [ ] P4 names the model, its maker and its license terms -> `../docs/competitor-ideas.md::P4 — Offline triage with a local security model`
-- [ ] P4 keeps every code guard as the final word -> `../docs/competitor-ideas.md::Llama 3.1 Community License`
+- [ ] P4 names both license terms -> `../docs/competitor-ideas.md::Llama 3.1 Community License`
 - [ ] P4 states that the agent executes nothing -> `../docs/competitor-ideas.md::executes nothing`
 - [ ] P3's test stops at the next candidate -> `../tests/test_pqc_idea.py::def _p4`
 - [ ] tests pin P4 -> `../tests/test_pqc_idea.py::def test_p4_has_files_why_data_and_size_and_stays_offline`
